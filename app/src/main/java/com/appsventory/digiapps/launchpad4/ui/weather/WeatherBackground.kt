@@ -1,7 +1,5 @@
 package com.appsventory.digiapps.launchpad4.ui.weather
 
-import android.widget.ImageView
-import com.appsventory.digiapps.launchpad4.MainActivity
 import com.appsventory.digiapps.launchpad4.R
 
 /**
@@ -24,9 +22,5 @@ object WeatherBackground {
         in SNOW_CODES -> R.drawable.weather_bg_snow_scrim
         in RAIN_CODES -> R.drawable.weather_bg_rain_scrim
         else -> R.drawable.weather_bg_clear_scrim
-    }
-
-    fun apply(activity: MainActivity, weatherCode: Int) {
-        activity.findViewById<ImageView>(R.id.weatherBgImage)?.setImageResource(resFor(weatherCode))
     }
 }

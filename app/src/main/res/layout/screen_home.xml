@@ -8,7 +8,7 @@
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <ScrollView
+        <com.appsventory.digiapps.launchpad4.ui.home.HomeScrollView
             android:id="@+id/homeScroll"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -44,7 +44,7 @@
                     android:clipChildren="false"
                     android:clipToPadding="false">
 
-                    <!-- Scrim: bawah hitam 100%, ke atas semakin terang, atas tetap gelap -->
+                    <!-- Scrim sinematik: kiri gelap untuk teks, kanan poster terlihat, bawah menyatu hitam -->
                     <View
                         android:id="@+id/heroSectionScrim"
                         android:layout_width="match_parent"
@@ -305,7 +305,7 @@
 
             </LinearLayout>
 
-        </ScrollView>
+        </com.appsventory.digiapps.launchpad4.ui.home.HomeScrollView>
 
     </FrameLayout>
 

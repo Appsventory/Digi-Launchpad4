@@ -29,7 +29,9 @@ object PrefsKeys {
     /** Disabled custom-channel IDs (still listed in ORDER / management panel). */
     const val CUSTOM_CHANNEL_DISABLED_IDS = "custom_channel_disabled_ids"
 
-    const val WALLPAPER_MODE = "wallpaper_mode" // "default" | "image" | "gradient"
+    const val WALLPAPER_MODE = "wallpaper_mode" // "default" | "image" | "gradient" | "builtin"
+    const val WEATHER_BG_ENABLED = "weather_bg_enabled"
+    const val WALLPAPER_BUILTIN_INDEX = "wallpaper_builtin_index"
     const val WALLPAPER_URI = "wallpaper_uri"
     const val WALLPAPER_GRADIENT_INDEX = "wallpaper_gradient_index"
     const val CLOCK_24H = "clock_24h"

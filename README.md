@@ -17,8 +17,8 @@ Android launcher for Android TV and Android devices. Includes app launching, wea
 - Home screen with customizable content and channels
 - Installed app launcher and favorites
 - Live TV channel browsing, category filters, program details, and playback in Digi TV
-- Weather and local or Samba file browsing
-- Settings for appearance, navigation, and shortcuts
+- Hourly and daily weather forecasts with optional weather backgrounds
+- Built-in wallpapers, local or Samba file browsing, and launcher settings
 
 Live TV requires Digi TV to be installed. Both apps must use the same signing certificate.
 

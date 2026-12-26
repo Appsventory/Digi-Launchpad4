@@ -603,6 +603,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
     fun setupWallpaper() {
         val container = activity.gradientGroupsContainer
         container.removeAllViews()
+        addBuiltinGroup(container)
         for (group in GradientPresets.GROUPS) {
             addGradientGroup(container, group.label, group.colors)
         }
@@ -621,7 +622,24 @@ class SettingsSidebarController(private val activity: MainActivity) {
             ) { applyDefaultWallpaper(persist = true); true } else false
         }
 
+        bindWeatherBackgroundRow()
         applyCurrentWallpaper()
+    }
+
+    private fun bindWeatherBackgroundRow() {
+        val row = activity.findViewById<View>(R.id.sidebarWeatherBgRow) ?: return
+        val toggle = activity.findViewById<android.widget.Switch>(R.id.weatherBgSwitch) ?: return
+        try {
+            toggle.thumbDrawable = activity.getDrawable(R.drawable.switch_thumb)
+            toggle.trackDrawable = activity.getDrawable(R.drawable.switch_track)
+        } catch (_: Exception) { }
+        toggle.isChecked = activity.weatherController.isBackgroundEnabled()
+        // OK pada remote memicu click, jadi satu listener cukup.
+        row.setOnClickListener {
+            toggle.isChecked = !toggle.isChecked
+            activity.prefs.edit().putBoolean(PrefsKeys.WEATHER_BG_ENABLED, toggle.isChecked).apply()
+            activity.weatherController.applyBackground()
+        }
     }
 
     private fun addGradientGroup(parent: LinearLayout, label: String, presets: List<IntArray>) {
@@ -664,6 +682,86 @@ class SettingsSidebarController(private val activity: MainActivity) {
             row.addView(makeGradientSwatch(colors))
         }
         parent.addView(scroll)
+    }
+
+    // ─── Wallpaper gambar bawaan ───
+    private val builtinWallpapers = listOf(
+        "Dusk Mountains" to R.drawable.wall_dusk,
+        "Aurora" to R.drawable.wall_aurora,
+        "Moonlit Sea" to R.drawable.wall_ocean,
+        "Misty Forest" to R.drawable.wall_forest,
+        "Nebula" to R.drawable.wall_nebula
+    )
+
+    private fun addBuiltinGroup(parent: LinearLayout) {
+        addGradientGroup(parent, "Built-in images", emptyList())
+        val row = (parent.getChildAt(parent.childCount - 1) as android.widget.HorizontalScrollView)
+            .getChildAt(0) as LinearLayout
+        builtinWallpapers.forEachIndexed { index, (name, res) ->
+            row.addView(makeImageSwatch(index, name, res))
+        }
+    }
+
+    private fun makeImageSwatch(index: Int, name: String, res: Int): View =
+        ImageView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams((78 * density).toInt(), (44 * density).toInt())
+                .apply { marginEnd = (10 * density).toInt() }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            // Thumbnail kecil, bukan gambar 1920px penuh.
+            setImageBitmap(
+                BitmapFactory.decodeResource(
+                    activity.resources, res,
+                    BitmapFactory.Options().apply { inSampleSize = 8; inScaled = false }
+                )
+            )
+            contentDescription = name
+            val ring = GradientDrawable().apply {
+                cornerRadius = 10 * density
+                setStroke((1.5f * density).toInt(), colorWhite20)
+            }
+            background = GradientDrawable().apply { cornerRadius = 10 * density }
+            foreground = ring
+            clipToOutline = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnFocusChangeListener { v, hasFocus ->
+                v.animate().cancel()
+                v.animate()
+                    .scaleX(if (hasFocus) 1.12f else 1f)
+                    .scaleY(if (hasFocus) 1.12f else 1f)
+                    .setDuration(120)
+                    .start()
+                ring.setStroke(
+                    ((if (hasFocus) 2.5f else 1.5f) * density).toInt(),
+                    if (hasFocus) colorAccentSky else colorWhite20
+                )
+            }
+            setOnClickListener { applyBuiltinWallpaper(index, persist = true) }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN &&
+                    (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+                ) {
+                    applyBuiltinWallpaper(index, persist = true); true
+                } else false
+            }
+        }
+
+    fun applyBuiltinWallpaper(index: Int, persist: Boolean) {
+        val i = index.coerceIn(0, builtinWallpapers.lastIndex)
+        val (name, res) = builtinWallpapers[i]
+        activity.findViewById<ImageView>(R.id.heroImage).apply {
+            background = null
+            visibility = View.VISIBLE
+            setImageResource(res)
+        }
+        activity.wallpaperStatusText.text = "Wallpaper: $name"
+        if (persist) {
+            activity.prefs.edit()
+                .putString(PrefsKeys.WALLPAPER_MODE, "builtin")
+                .putInt(PrefsKeys.WALLPAPER_BUILTIN_INDEX, i)
+                .apply()
+            Toast.makeText(activity, "Applied $name", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun makeGradientSwatch(colors: IntArray): View {
@@ -709,6 +807,9 @@ class SettingsSidebarController(private val activity: MainActivity) {
     /** Terapkan wallpaper yang sedang tersimpan di activity.prefs (dipanggil saat startup / setelah toggle banner off). */
     fun applyCurrentWallpaper() {
         when (activity.prefs.getString(PrefsKeys.WALLPAPER_MODE, "default")) {
+            "builtin" -> applyBuiltinWallpaper(
+                activity.prefs.getInt(PrefsKeys.WALLPAPER_BUILTIN_INDEX, 0), persist = false
+            )
             "gradient" -> {
                 val idx = activity.prefs.getInt(PrefsKeys.WALLPAPER_GRADIENT_INDEX, 0).coerceIn(0, GradientPresets.ALL.size - 1)
                 applyGradientWallpaper(GradientPresets.ALL[idx], persist = false)

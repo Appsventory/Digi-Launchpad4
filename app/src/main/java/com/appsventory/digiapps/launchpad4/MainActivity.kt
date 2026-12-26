@@ -334,7 +334,7 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
 
     private val cardCornerPx by lazy {
-        4f * resources.displayMetrics.density
+        10f * resources.displayMetrics.density
     }
 
     private fun dp(value: Int): Int {
@@ -855,6 +855,13 @@ class MainActivity : Activity() {
         homeScrollInner =
             findViewById(R.id.homeScrollInner)
 
+        // Fokus naik ke shell (top bar) = Home kembali rapi seperti saat di Favorite app.
+        homeScroll.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
+            if (newFocus != null && activeTab == Tab.HOME && isTopBar(newFocus)) {
+                homeScroll.smoothScrollTo(0, 0)
+            }
+        }
+
         appsGrid =
             findViewById(R.id.appsGrid)
 
@@ -1148,6 +1155,16 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Border fokus digambar di kartu (bukan root yang juga memuat label). */
+    private fun addFocusBorder(view: View) {
+        val card = view.findViewById<View>(R.id.appCard)
+            ?: view.findViewById(R.id.channelCard)
+            ?: view
+        (card as? android.widget.FrameLayout)?.foreground =
+            getDrawable(R.drawable.fg_card_focus)
+        if (card !== view) card.isDuplicateParentStateEnabled = true
+    }
+
     /**
      * Satu-satunya sumber animasi focus untuk SEMUA kartu shelf:
      * Top Picks, custom channel card, channel placeholder kosong,
@@ -1169,6 +1186,8 @@ class MainActivity : Activity() {
         onFocusGained: (() -> Unit)? = null,
         onFocusLost: (() -> Unit)? = null
     ) {
+
+        addFocusBorder(view)
 
         view.setOnFocusChangeListener { v, hasFocus ->
 
@@ -2434,7 +2453,8 @@ class MainActivity : Activity() {
     }
 
     private val posterDiskDir: java.io.File by lazy {
-        java.io.File(cacheDir, "posters").apply { mkdirs() }
+        java.io.File(cacheDir, "posters").deleteRecursively() // cache lama bisa berisi gambar terpotong
+        java.io.File(cacheDir, "posters_v2").apply { mkdirs() }
     }
 
     // Semua posterUri yg lagi ditampilin (home + subscriptions row). Direset
@@ -2460,7 +2480,7 @@ class MainActivity : Activity() {
             // jangan hapus apa-apa drpd salah nebak semuanya orphan.
             if (keepKeys.isEmpty()) return
             posterDiskDir.listFiles()?.forEach { file ->
-                val key = file.nameWithoutExtension
+                val key = file.name.substringBefore('_')
                 if (key !in keepKeys) {
                     file.delete()
                 }
@@ -2469,14 +2489,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun posterDiskFile(uriStr: String): java.io.File {
-        return java.io.File(posterDiskDir, "${posterCacheKeyOf(uriStr)}.jpg")
+    private fun posterDiskFile(uriStr: String, width: Int): java.io.File {
+        return java.io.File(posterDiskDir, "${posterCacheKeyOf(uriStr)}_$width.jpg")
     }
 
     private fun loadPosterFromDisk(
-        uriStr: String
+        uriStr: String,
+        width: Int
     ): android.graphics.Bitmap? {
-        val f = posterDiskFile(uriStr)
+        val f = posterDiskFile(uriStr, width)
         if (!f.exists()) return null
         return try {
             android.graphics.BitmapFactory.decodeFile(f.absolutePath)
@@ -2487,17 +2508,22 @@ class MainActivity : Activity() {
 
     private fun savePosterToDisk(
         uriStr: String,
+        width: Int,
         bmp: android.graphics.Bitmap
     ) {
+        // Tulis ke file sementara lalu rename: pembaca lain tidak pernah lihat file setengah jadi.
+        var tmp: java.io.File? = null
         try {
-            posterDiskFile(uriStr).outputStream().use {
-                bmp.compress(
-                    android.graphics.Bitmap.CompressFormat.JPEG,
-                    85,
-                    it
-                )
+            val file = posterDiskFile(uriStr, width)
+            val t = java.io.File.createTempFile("${posterCacheKeyOf(uriStr)}_", ".tmp", posterDiskDir)
+            tmp = t
+            val ok = t.outputStream().use {
+                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it)
             }
+            if (ok) t.renameTo(file)
         } catch (_: Exception) {
+        } finally {
+            tmp?.delete()
         }
     }
 
@@ -2524,8 +2550,15 @@ class MainActivity : Activity() {
         poster.tag =
             uriStr
 
+        // Lebar asli kartu (228dp) x skala fokus, supaya tidak di-upscale.
+        val targetW =
+            (228 * resources.displayMetrics.density * SHELF_FOCUS_SCALE)
+                .toInt()
+                .coerceAtMost(640)
+        val cacheKey = "$uriStr@$targetW"
+
         posterCache
-            .get(uriStr)
+            .get(cacheKey)
             ?.let {
 
                 poster.setImageBitmap(it)
@@ -2536,17 +2569,6 @@ class MainActivity : Activity() {
 
                 return
             }
-
-        val targetW =
-            (
-                    200 *
-                            resources.displayMetrics.density
-                    )
-                .toInt()
-                .coerceIn(
-                    120,
-                    320
-                )
 
         runImageJob {
 
@@ -2559,10 +2581,10 @@ class MainActivity : Activity() {
                 // Tier 2: disk cache. Ini yg bikin poster tetep instant
                 // walau app baru dibuka ulang (proses baru = memory cache
                 // kosong) — gak perlu nunggu ContentResolver/network lagi.
-                loadPosterFromDisk(uriStr)
+                loadPosterFromDisk(uriStr, targetW)
                     ?.let { diskBmp ->
 
-                        posterCache.put(uriStr, diskBmp)
+                        posterCache.put(cacheKey, diskBmp)
 
                         poster.post {
                             if (poster.tag == uriStr) {
@@ -2578,16 +2600,14 @@ class MainActivity : Activity() {
                 val bmp =
                     decodePosterSampled(
                         uriStr,
-                        targetW
+                        targetW,
+                        targetW * 9 / 16
                     )
                         ?: return@runImageJob
 
-                posterCache.put(
-                    uriStr,
-                    bmp
-                )
+                posterCache.put(cacheKey, bmp)
 
-                savePosterToDisk(uriStr, bmp)
+                savePosterToDisk(uriStr, targetW, bmp)
 
                 poster.post {
 
@@ -2645,100 +2665,41 @@ class MainActivity : Activity() {
             }
         }
 
-        fun openStream():
-                java.io.InputStream? {
-
-            return if (
-                uriStr.startsWith(
-                    "content://"
-                )
-            ) {
-
-                contentResolver.openInputStream(
-                    Uri.parse(uriStr)
-                )
-
+        // Unduh seluruh byte dulu. readBytes() melempar error kalau koneksi putus,
+        // sedangkan decodeStream() diam-diam menghasilkan gambar separuh hitam.
+        val bytes: ByteArray =
+            (if (uriStr.startsWith("content://")) {
+                contentResolver.openInputStream(Uri.parse(uriStr))?.use { it.readBytes() }
             } else {
-
-                val conn =
-                    (
-                            URL(uriStr)
-                                .openConnection()
-                                    as HttpURLConnection
-                            ).apply {
-
-                            connectTimeout =
-                                2500
-
-                            readTimeout =
-                                2500
-
-                            instanceFollowRedirects =
-                                true
-
-                            useCaches =
-                                true
-                        }
-
-                try {
-                    conn.inputStream
-                } catch (_: Exception) {
-                    null
+                val conn = (URL(uriStr).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 8000
+                    instanceFollowRedirects = true
+                    useCaches = true
                 }
+                conn.inputStream.use { it.readBytes() }
+            }) ?: return null
+
+        // ImageDecoder (API 28+) melempar error untuk file yang tidak lengkap.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val source = android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+            return android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                var sample = 1
+                while (info.size.width / (sample * 2) >= targetWidth) sample *= 2
+                decoder.setTargetSampleSize(sample)
             }
         }
 
-        val bounds =
-            android.graphics.BitmapFactory.Options()
-                .apply {
-                    inJustDecodeBounds =
-                        true
-                }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) return null
 
-        openStream()?.use {
-            android.graphics.BitmapFactory
-                .decodeStream(
-                    it,
-                    null,
-                    bounds
-                )
-        }
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
 
-        if (
-            bounds.outWidth <= 0
-        ) {
-            return null
-        }
-
-        var sample =
-            1
-
-        while (
-            bounds.outWidth / sample >
-            targetWidth * 2
-        ) {
-            sample *= 2
-        }
-
-        val opts =
-            android.graphics.BitmapFactory.Options()
-                .apply {
-
-                    inSampleSize =
-                        sample.coerceAtLeast(1)
-
-                    inPreferredConfig =
-                        android.graphics.Bitmap.Config.RGB_565
-                }
-
-        return openStream()?.use {
-            android.graphics.BitmapFactory
-                .decodeStream(
-                    it,
-                    null,
-                    opts
-                )
-        }
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
     private fun applyCarouselVisibility() {
@@ -3149,37 +3110,33 @@ class MainActivity : Activity() {
         activePosterUris.add(uriStr)
         heroSection.setTag(R.id.heroSection, uriStr)
 
-        posterCache.get(uriStr)?.let {
+        // Latar full-screen: pakai lebar layar (maks 1920) dan key terpisah
+        // dari kartu, supaya tidak memakai bitmap kecil (buram).
+        val heroTargetW =
+            resources.displayMetrics.widthPixels.coerceAtMost(1920)
+        val cacheKey = "$uriStr@$heroTargetW"
+
+        posterCache.get(cacheKey)?.let {
             applyBmp(it)
             return
         }
 
         runImageJob {
-            // Hero ketutup gradient scrim + teks, gak butuh tajam sampe 1920px.
-            // Request landscape (bukan persegi) sesuai proporsi hero asli ->
-            // total pixel jauh lebih kecil = fetch+decode dari server Jellyfin
-            // jauh lebih cepat, khusus buat first-load (belum ke-disk-cache).
-            val heroTargetW =
-                (resources.displayMetrics.widthPixels).coerceAtMost(1280)
-            val heroTargetH =
-                (heroTargetW * 9 / 16).coerceAtLeast(1)
+            try {
+                val bmp =
+                    loadPosterFromDisk(uriStr, heroTargetW)
+                        ?: decodePosterSampled(uriStr, heroTargetW, heroTargetW * 9 / 16)
+                            ?.also { savePosterToDisk(uriStr, heroTargetW, it) }
+                        ?: return@runImageJob
 
-            val bmp =
-                loadPosterFromDisk(uriStr)
-                    ?: decodePosterSampled(
-                        uriStr,
-                        heroTargetW,
-                        heroTargetH
-                    )
-                    ?: return@runImageJob
+                posterCache.put(cacheKey, bmp)
 
-            posterCache.put(uriStr, bmp)
-            savePosterToDisk(uriStr, bmp)
-
-            heroSection.post {
-                if (isFinishing || isDestroyed) return@post
-                if (heroSection.getTag(R.id.heroSection) != uriStr) return@post
-                applyBmp(bmp)
+                heroSection.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (heroSection.getTag(R.id.heroSection) != uriStr) return@post
+                    applyBmp(bmp)
+                }
+            } catch (_: Exception) {
             }
         }
     }
@@ -3579,6 +3536,7 @@ class MainActivity : Activity() {
 
         appCardBinder.applyRoundClip(view)
         appCardBinder.setupScaleFocusAnimation(view)
+        addFocusBorder(view)
 
         appsContainer.addView(view)
     }
@@ -3630,6 +3588,7 @@ class MainActivity : Activity() {
 
         appCardBinder.applyRoundClip(view)
         appCardBinder.setupScaleFocusAnimation(view)
+        addFocusBorder(view)
         view.setOnLongClickListener { showFavoriteContextMenu(application); true }
 
         view.setOnKeyListener {
@@ -4236,6 +4195,9 @@ class MainActivity : Activity() {
     ) {
 
         card.post {
+
+            // Fokus sudah pindah (tekan cepat): jangan geser lagi ke kartu lama.
+            if (!card.hasFocus()) return@post
 
             val density =
                 resources.displayMetrics.density
@@ -5510,8 +5472,17 @@ class MainActivity : Activity() {
             return
         }
 
+        // Fokus bergerak lebih cepat dari animasi: selesaikan yang lama, jangan abaikan tab baru.
         if (isAnimatingTab) {
-            return
+            Tab.values().forEach { t ->
+                viewForTab(t).apply {
+                    animate().cancel()
+                    translationX = 0f
+                    alpha = 1f
+                    visibility = if (t == activeTab) View.VISIBLE else View.GONE
+                }
+            }
+            isAnimatingTab = false
         }
 
         val oldTab =
@@ -5537,7 +5508,7 @@ class MainActivity : Activity() {
         // Background cuaca full-bleed cuma nempel pas tab Weather aktif — di-set langsung
         // (gak nunggu animasi outgoing/incoming kelar) biar gak nyangkut pas pindah tab lain.
         findViewById<View>(R.id.weatherBgImage)?.visibility =
-            if (tab == Tab.WEATHER) View.VISIBLE else View.GONE
+            if (tab == Tab.WEATHER && weatherController.isBackgroundEnabled()) View.VISIBLE else View.GONE
 
         wireHomeRowFocus()
 
@@ -5679,7 +5650,7 @@ class MainActivity : Activity() {
             }
 
         findViewById<View>(R.id.weatherBgImage)?.visibility =
-            if (tab == Tab.WEATHER) {
+            if (tab == Tab.WEATHER && weatherController.isBackgroundEnabled()) {
                 View.VISIBLE
             } else {
                 View.GONE

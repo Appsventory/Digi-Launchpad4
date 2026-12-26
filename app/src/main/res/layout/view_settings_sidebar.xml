@@ -627,6 +627,29 @@
                         android:background="@drawable/bg_set_row" android:focusable="true" android:clickable="true"
                         android:layout_marginBottom="8dp"/>
                     <LinearLayout
+                        android:id="@+id/sidebarWeatherBgRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:background="@drawable/bg_set_row"
+                        android:focusable="true"
+                        android:clickable="true"
+                        android:layout_marginBottom="8dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                            android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="Weather page background" android:textColor="@color/set_text" android:textSize="14sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp" android:text="Off: use your wallpaper on the Weather page"
+                                android:textColor="@color/set_muted" android:textSize="12sp"/>
+                        </LinearLayout>
+                        <android.widget.Switch android:id="@+id/weatherBgSwitch" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:focusable="false" android:clickable="false"/>
+                    </LinearLayout>
+                    <LinearLayout
                         android:id="@+id/gradientGroupsContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
