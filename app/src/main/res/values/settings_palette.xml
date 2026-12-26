@@ -1,0 +1,16 @@
+<resources>
+    <color name="set_bg">#0E1A1B</color>
+    <color name="set_rail">#142527</color>
+    <color name="set_card">#17292B</color>
+    <color name="set_card_focus">#25433F</color>
+    <color name="set_line">#2A4244</color>
+    <color name="set_text">#EEF4F0</color>
+    <color name="set_muted">#93A8A6</color>
+    <color name="set_accent">#FFC857</color>
+    <style name="SettingsDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorBackground">@color/set_rail</item>
+        <item name="android:colorAccent">@color/set_accent</item>
+        <item name="android:textColorPrimary">@color/set_text</item>
+        <item name="android:textColorSecondary">@color/set_muted</item>
+    </style>
+</resources>

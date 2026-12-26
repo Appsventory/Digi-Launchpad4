@@ -37,12 +37,12 @@ class SettingsSidebarController(private val activity: MainActivity) {
     private var showingNonTvOnly = false
 
     // Colors read once from resources instead of hardcoded hex literals scattered below.
-    private val colorWhite = activity.getColor(R.color.white)
+    private val colorWhite = activity.getColor(R.color.set_text)
     private val colorWhite20 = activity.getColor(R.color.white_20)
     private val colorWhite50 = activity.getColor(R.color.white_50)
     private val colorWhite60 = activity.getColor(R.color.white_60)
-    private val colorAccentSky = activity.getColor(R.color.accent_sky)
-    private val colorThemeDarkSecondaryText = activity.getColor(R.color.theme_dark_secondary_text)
+    private val colorAccentSky = activity.getColor(R.color.set_accent)
+    private val colorThemeDarkSecondaryText = activity.getColor(R.color.set_muted)
 
     private val sidebarBack get() = activity.findViewById<View>(R.id.sidebarBack)
     private val sidebarTitle get() = activity.findViewById<TextView>(R.id.sidebarTitle)
@@ -93,10 +93,16 @@ class SettingsSidebarController(private val activity: MainActivity) {
      */
     private fun showPage(page: SettingsPage) {
         currentPage = page
-        val isRoot = page == SettingsPage.ROOT
-        activity.findViewById<View>(R.id.settingsSubHeader)?.visibility = if (isRoot) View.GONE else View.VISIBLE
-        activity.findViewById<View>(R.id.settingsHeaderDivider)?.visibility = if (isRoot) View.GONE else View.VISIBLE
-
+        activity.findViewById<TextView>(R.id.settingsPageHint)?.text = when (page) {
+            SettingsPage.ROOT -> "Atur launcher sesuai selera"
+            SettingsPage.HOME_SCREEN -> "Konten yang tampil di layar utama"
+            SettingsPage.ALL_APPS, SettingsPage.APP_DETAIL -> "Kelola aplikasi di perangkat ini"
+            SettingsPage.APPEARANCE -> "Wallpaper dan gradasi warna"
+            SettingsPage.PREFERENCES, SettingsPage.NAV_BAR, SettingsPage.SHELL_SHORTCUTS -> "Jam, tab awal, dan navigasi"
+            SettingsPage.ABOUT -> "Versi dan reset"
+            SettingsPage.SELECT_FAVORITE -> "Pilih aplikasi favorit"
+            else -> "Channel dan widget di Home"
+        }
         sidebarRootScroll.visibility = if (page == SettingsPage.ROOT) View.VISIBLE else View.GONE
         activity.findViewById<View>(R.id.sidebarHomeScreenScroll)?.visibility =
             if (page == SettingsPage.HOME_SCREEN) View.VISIBLE else View.GONE
@@ -115,12 +121,11 @@ class SettingsSidebarController(private val activity: MainActivity) {
             if (page == SettingsPage.NAV_BAR || page == SettingsPage.SHELL_SHORTCUTS) View.VISIBLE else View.GONE
         activity.findViewById<View>(R.id.sidebarAboutScroll)?.visibility =
             if (page == SettingsPage.ABOUT) View.VISIBLE else View.GONE
-        sidebarBack.visibility = if (isRoot) View.GONE else View.VISIBLE
         sidebarTitle.text = when (page) {
             SettingsPage.ROOT -> "Setting"
             SettingsPage.HOME_SCREEN -> "Home Screen"
             SettingsPage.ALL_APPS -> "All Applications"
-            SettingsPage.APP_DETAIL -> "Setting"
+            SettingsPage.APP_DETAIL -> "App details"
             SettingsPage.CONTENT -> "Content Carousel"
             SettingsPage.CONTENT_CHANNELS -> appLabel(drillPackage) ?: "Select a channel"
             SettingsPage.CUSTOM_CHANNEL -> "Edit Channel"
@@ -134,20 +139,20 @@ class SettingsSidebarController(private val activity: MainActivity) {
             SettingsPage.SELECT_FAVORITE -> if (showingNonTvOnly) "Non-TV Apps" else "Select app"
         }
         val firstFocus: View? = when (page) {
-            SettingsPage.ROOT -> activity.findViewById<LinearLayout>(R.id.rootCategoryList)?.getChildAt(0)
+            SettingsPage.ROOT -> firstRow(activity.findViewById(R.id.rootCategoryList))
             SettingsPage.HOME_SCREEN -> activity.findViewById(R.id.sidebarContentRow) ?: sidebarBack
             SettingsPage.ALL_APPS, SettingsPage.SELECT_FAVORITE ->
-                activity.findViewById<android.widget.LinearLayout>(R.id.allAppsList)?.getChildAt(0) ?: sidebarBack
+                firstRow(activity.findViewById(R.id.allAppsList)) ?: sidebarBack
             SettingsPage.APP_DETAIL -> activity.findViewById(R.id.appDetailLaunch) ?: sidebarBack
             SettingsPage.CONTENT -> carouselEnableRow
-            SettingsPage.CONTENT_CHANNELS -> activity.providerList.getChildAt(0) ?: sidebarBack
-            SettingsPage.WEATHER_WIDGET -> activity.providerList.getChildAt(0) ?: sidebarBack
+            SettingsPage.CONTENT_CHANNELS -> firstRow(activity.providerList) ?: sidebarBack
+            SettingsPage.WEATHER_WIDGET -> firstRow(activity.providerList) ?: sidebarBack
             SettingsPage.CUSTOM_CHANNEL -> customChannelEnableRow
-            SettingsPage.CUSTOM_CHANNELS -> customChannelList.getChildAt(0) ?: sidebarBack
+            SettingsPage.CUSTOM_CHANNELS -> firstRow(customChannelList) ?: sidebarBack
             SettingsPage.APPEARANCE -> activity.pickWallpaperImageButton
             SettingsPage.PREFERENCES -> activity.findViewById(R.id.sidebarClock24hRow) ?: sidebarBack
-            SettingsPage.NAV_BAR -> activity.findViewById<LinearLayout>(R.id.navBarEditorList)?.getChildAt(0) ?: sidebarBack
-            SettingsPage.SHELL_SHORTCUTS -> activity.findViewById<LinearLayout>(R.id.navBarEditorList)?.getChildAt(0) ?: sidebarBack
+            SettingsPage.NAV_BAR -> firstRow(activity.findViewById(R.id.navBarEditorList)) ?: sidebarBack
+            SettingsPage.SHELL_SHORTCUTS -> firstRow(activity.findViewById(R.id.navBarEditorList)) ?: sidebarBack
             SettingsPage.ABOUT -> activity.resetSettingsButton
         }
         firstFocus?.post {
@@ -384,11 +389,11 @@ class SettingsSidebarController(private val activity: MainActivity) {
 
     private fun setupRootCategories() {
         val categories = listOf(
-            RootCategory("All Applications", "", "android", SettingsPage.ALL_APPS),
-            RootCategory("Home Screen", "", "home", SettingsPage.HOME_SCREEN),
-            RootCategory("Appearance", "", "image", SettingsPage.APPEARANCE),
-            RootCategory("Preference", "", "bookmark", SettingsPage.PREFERENCES),
-            RootCategory("About", "", "info", SettingsPage.ABOUT)
+            RootCategory("All Applications", "Buka, hapus, dan kelola", "android", SettingsPage.ALL_APPS),
+            RootCategory("Home Screen", "Carousel, channel, cuaca", "home", SettingsPage.HOME_SCREEN),
+            RootCategory("Appearance", "Wallpaper", "image", SettingsPage.APPEARANCE),
+            RootCategory("Preference", "Jam, tab awal, navigasi", "bookmark", SettingsPage.PREFERENCES),
+            RootCategory("About", "Versi dan reset", "info", SettingsPage.ABOUT)
         )
 
         val list = activity.findViewById<LinearLayout>(R.id.rootCategoryList)
@@ -444,8 +449,11 @@ class SettingsSidebarController(private val activity: MainActivity) {
             imageTintList = activity.getColorStateList(R.color.settings_menu_icon)
             isDuplicateParentStateEnabled = true
             layoutParams = LinearLayout.LayoutParams(
-                (22 * density).toInt(), (22 * density).toInt()
+                (44 * density).toInt(), (44 * density).toInt()
             )
+            val p = (11 * density).toInt()
+            setPadding(p, p, p, p)
+            setBackgroundResource(R.drawable.bg_settings_icon_tile)
         }
         val title = TextView(activity).apply {
             text = cat.title
@@ -454,15 +462,30 @@ class SettingsSidebarController(private val activity: MainActivity) {
             isDuplicateParentStateEnabled = true
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { marginStart = (12 * density).toInt() }
+            )
         }
+        val texts = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            isDuplicateParentStateEnabled = true
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .also { it.marginStart = (16 * density).toInt() }
+        }
+        title.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        texts.addView(title)
+        texts.addView(TextView(activity).apply {
+            text = cat.subtitle
+            textSize = 13f
+            setTextColor(colorThemeDarkSecondaryText)
+        })
         row.addView(icon)
-        row.addView(title)
+        row.addView(texts)
         return row
     }
 
     private fun styleInteractive(view: View) {
-        view.background = activity.getDrawable(R.drawable.bg_hover_solid)
+        view.background = activity.getDrawable(R.drawable.bg_set_row)
         view.isFocusable = true
         view.isFocusableInTouchMode = true
         view.isClickable = true
@@ -488,14 +511,14 @@ class SettingsSidebarController(private val activity: MainActivity) {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding((8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt())
-            background = activity.getDrawable(R.drawable.bg_hover_transparent)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).also { it.bottomMargin = (4 * d).toInt() }
+            ).also { it.bottomMargin = (8 * d).toInt() }
         }
         val texts = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -934,6 +957,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
         MainActivity.Tab.APPS -> "Apps"
         MainActivity.Tab.FILES -> "Files"
         MainActivity.Tab.WEATHER -> "Weather"
+        MainActivity.Tab.LIVE_TV -> "Live TV"
     }
 
     internal fun readSavedDefaultTab(): MainActivity.Tab {
@@ -943,8 +967,14 @@ class SettingsSidebarController(private val activity: MainActivity) {
 
     fun cycleDefaultTab() {
         // Hanya cycle tab yang masih tampil di nav (kalau user sembunyikan Weather, jangan tawarkan)
+        val isTvInstalled = activity.isDigiTvInstalled()
         val visible = readNavTabOrder().ifEmpty {
-            listOf(MainActivity.Tab.HOME, MainActivity.Tab.APPS, MainActivity.Tab.FILES, MainActivity.Tab.WEATHER)
+            listOf(
+                MainActivity.Tab.HOME,
+                MainActivity.Tab.APPS,
+                if (isTvInstalled) MainActivity.Tab.LIVE_TV else MainActivity.Tab.FILES,
+                MainActivity.Tab.WEATHER
+            )
         }
         val current = readSavedDefaultTab()
         val idx = visible.indexOf(current).let { if (it < 0) 0 else it }
@@ -958,19 +988,26 @@ class SettingsSidebarController(private val activity: MainActivity) {
     /** Baca urutan tab yang tampil. Default semua. */
     internal fun readNavTabOrder(): List<MainActivity.Tab> {
         val raw = activity.prefs.getString(PrefsKeys.NAV_TAB_ORDER, null)
-        if (raw.isNullOrBlank()) {
-            return listOf(
+        val isTvInstalled = activity.isDigiTvInstalled()
+        val baseList = if (raw.isNullOrBlank()) {
+            listOf(
                 MainActivity.Tab.HOME,
                 MainActivity.Tab.APPS,
-                MainActivity.Tab.FILES,
+                if (isTvInstalled) MainActivity.Tab.LIVE_TV else MainActivity.Tab.FILES,
                 MainActivity.Tab.WEATHER
             )
+        } else {
+            raw.split(",")
+                .mapNotNull { name ->
+                    try { MainActivity.Tab.valueOf(name.trim()) } catch (_: Exception) { null }
+                }
+                .distinct()
         }
-        return raw.split(",")
-            .mapNotNull { name ->
-                try { MainActivity.Tab.valueOf(name.trim()) } catch (_: Exception) { null }
-            }
-            .distinct()
+        return baseList.map { tab ->
+            if (isTvInstalled && tab == MainActivity.Tab.FILES) MainActivity.Tab.LIVE_TV
+            else if (!isTvInstalled && tab == MainActivity.Tab.LIVE_TV) MainActivity.Tab.FILES
+            else tab
+        }.distinct()
     }
 
     private fun saveNavTabOrder(order: List<MainActivity.Tab>) {
@@ -1005,10 +1042,12 @@ class SettingsSidebarController(private val activity: MainActivity) {
         }
         list.removeAllViews()
         val visible = readNavTabOrder().toMutableList()
-        val all = listOf(
+        val isTvInstalled = activity.isDigiTvInstalled()
+        val all = listOfNotNull(
             MainActivity.Tab.HOME,
             MainActivity.Tab.APPS,
-            MainActivity.Tab.FILES,
+            if (!isTvInstalled) MainActivity.Tab.FILES else null,
+            if (isTvInstalled) MainActivity.Tab.LIVE_TV else null,
             MainActivity.Tab.WEATHER
         )
         // Tampil dulu sesuai urutan, lalu yang disembunyikan di bawah
@@ -1026,7 +1065,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 lp.bottomMargin = (8 * density).toInt()
                 layoutParams = lp
                 setPadding((12 * density).toInt(), 0, (8 * density).toInt(), 0)
-                background = activity.getDrawable(R.drawable.bg_hover_solid)
+                background = activity.getDrawable(R.drawable.bg_set_row)
                 tag = tab // untuk restore fokus
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -1140,7 +1179,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             )
             layoutParams = lp
             setPadding((12 * density).toInt(), 0, (8 * density).toInt(), 0)
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -1255,7 +1294,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 (52 * density).toInt()
             ).also { it.topMargin = (16 * density).toInt() }
             setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -1305,7 +1344,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 (56 * density).toInt()
             ).also { it.bottomMargin = (6 * density).toInt() }
             setPadding((8 * density).toInt(), 0, (8 * density).toInt(), 0)
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -1504,7 +1543,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                         (52 * density).toInt()
                     ).also { it.bottomMargin = (4 * density).toInt() }
                     setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
-                    background = activity.getDrawable(R.drawable.bg_hover_solid)
+                    background = activity.getDrawable(R.drawable.bg_set_row)
                     isFocusable = true
                     isFocusableInTouchMode = true
                     isClickable = true
@@ -1580,7 +1619,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             }
         })
 
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = AlertDialog.Builder(activity, R.style.SettingsDialog)
             .setView(root)
             .setNegativeButton(activity.getString(R.string.action_cancel), null)
             .create()
@@ -1636,7 +1675,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             textSize = 14f
             isFocusable = true
             isFocusableInTouchMode = true
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             setPadding((10 * density).toInt(), (12 * density).toInt(), (10 * density).toInt(), (12 * density).toInt())
         }
         container.addView(nameEt)
@@ -1651,7 +1690,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 textSize = 13f
                 isEnabled = false
                 isFocusable = false
-                background = activity.getDrawable(R.drawable.bg_hover_solid)
+                background = activity.getDrawable(R.drawable.bg_set_row)
                 setPadding((10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt(), (10 * density).toInt())
             })
             label("Target Activity (blank = launcher)")
@@ -1662,7 +1701,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 textSize = 14f
                 isFocusable = true
                 isFocusableInTouchMode = true
-                background = activity.getDrawable(R.drawable.bg_hover_solid)
+                background = activity.getDrawable(R.drawable.bg_set_row)
                 setPadding((10 * density).toInt(), (12 * density).toInt(), (10 * density).toInt(), (12 * density).toInt())
             }
             container.addView(actEt)
@@ -1691,7 +1730,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
         val iconPreview = ImageView(activity).apply {
             layoutParams = LinearLayout.LayoutParams((40 * density).toInt(), (40 * density).toInt())
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             setPadding((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
             isFocusable = false
         }
@@ -1711,7 +1750,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             setPadding((14 * density).toInt(), (12 * density).toInt(), (14 * density).toInt(), (12 * density).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1751,7 +1790,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                background = activity.getDrawable(R.drawable.bg_hover_solid)
+                background = activity.getDrawable(R.drawable.bg_set_row)
                 setPadding((14 * density).toInt(), (14 * density).toInt(), (14 * density).toInt(), (14 * density).toInt())
                 setOnClickListener {
                     enabled = !enabled
@@ -1797,7 +1836,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             container.addView(deleteBtn)
         }
 
-        val builder = AlertDialog.Builder(activity)
+        val builder = AlertDialog.Builder(activity, R.style.SettingsDialog)
             .setTitle(if (isNew) "New Shortcut" else "Edit Shortcut")
             .setView(scroll)
             .setPositiveButton("Save") { _, _ ->
@@ -1835,7 +1874,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
         val dialog = builder.create()
 
         deleteBtn?.setOnClickListener {
-            AlertDialog.Builder(activity)
+            AlertDialog.Builder(activity, R.style.SettingsDialog)
                 .setTitle("Remove shortcut?")
                 .setMessage("Remove “${existing.displayName}”? This cannot be undone.")
                 .setPositiveButton("Remove") { _, _ ->
@@ -1910,7 +1949,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setPadding(padH, padV, padH, (10 * density).toInt())
             isFocusable = false
             // Solid background so scrolled/scaled icons cannot show through the title
-            setBackgroundColor(0xFF1C1C1E.toInt())
+            setBackgroundColor(activity.getColor(R.color.set_rail))
         }
         header.addView(TextView(activity).apply {
             text = "Select an icon"
@@ -1960,8 +1999,8 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 cornerRadius = 6 * density
                 setColor(
                     when {
-                        focused -> 0x554FC3F7
-                        selected -> 0x334FC3F7
+                        focused -> 0x55FFC857
+                        selected -> 0x33FFC857
                         else -> 0x18FFFFFF
                     }
                 )
@@ -2071,7 +2110,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             initial?.post { initial.requestFocus() }
         }
 
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = AlertDialog.Builder(activity, R.style.SettingsDialog)
             .setView(root)
             .setNegativeButton(activity.getString(R.string.action_cancel), null)
             .create()
@@ -2100,7 +2139,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
     }
 
     fun confirmResetSettings() {
-        AlertDialog.Builder(activity)
+        AlertDialog.Builder(activity, R.style.SettingsDialog)
             .setTitle("Reset all settings?")
             .setMessage("This will return wallpaper, media providers, favorite apps, and other preferences to default. This action cannot be undone.")
             .setPositiveButton("Reset all") { _, _ -> performResetSettings() }
@@ -2147,7 +2186,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
         activity.sidebarScrim.visibility = View.VISIBLE
         activity.sidebarScrim.alpha = 0f
         val w = activity.sidebarPanel.width.takeIf { it > 0 }?.toFloat()
-            ?: (440 * activity.resources.displayMetrics.density)
+            ?: activity.resources.displayMetrics.widthPixels.toFloat()
         activity.sidebarPanel.translationX = w
         activity.sidebarPanel.animate().translationX(0f).setDuration(250).start()
         activity.sidebarScrim.animate().alpha(1f).setDuration(250).start()
@@ -2169,7 +2208,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
         activity.sidebarScrim.visibility = View.VISIBLE
         activity.sidebarScrim.alpha = 0f
         val w = activity.sidebarPanel.width.takeIf { it > 0 }?.toFloat()
-            ?: (440 * activity.resources.displayMetrics.density)
+            ?: activity.resources.displayMetrics.widthPixels.toFloat()
         activity.sidebarPanel.translationX = w
         activity.sidebarPanel.animate().translationX(0f).setDuration(250).start()
         activity.sidebarScrim.animate().alpha(1f).setDuration(250).start()
@@ -2189,8 +2228,9 @@ class SettingsSidebarController(private val activity: MainActivity) {
     private fun populateSelectFavoriteApps() {
         val list = activity.findViewById<LinearLayout>(R.id.allAppsList) ?: return
         val status = activity.findViewById<TextView>(R.id.allAppsStatus)
+        allAppsRequest++
         val d = density
-        val gap = (6 * d).toInt()
+        val gap = (8 * d).toInt()
 
         list.removeAllViews()
         status?.visibility = View.GONE
@@ -2215,7 +2255,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             } else {
                 for (app in otherApps) addAppRow(list, app, gap, d)
             }
-            list.getChildAt(0)?.requestFocus()
+            firstRow(list)?.requestFocus()
             return
         }
 
@@ -2242,7 +2282,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setPadding(padH, padV, padH, padV)
             isFocusable = true
             isClickable = true
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2257,7 +2297,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             scaleType = ImageView.ScaleType.CENTER
             setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#FFF9F2"))
+                setColor(activity.getColor(R.color.set_line))
                 cornerRadius = 7f * d
             }
 
@@ -2306,7 +2346,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setPadding(padH, padV, padH, padV)
             isFocusable = true
             isClickable = true
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2353,7 +2393,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 }
             } else {
                 // Fokus ke item berikutnya biar D-pad tetap nyaman
-                list.getChildAt(0)?.requestFocus()
+                firstRow(list)?.requestFocus()
             }
         }
         row.setOnKeyListener { _, keyCode, event ->
@@ -2471,10 +2511,12 @@ class SettingsSidebarController(private val activity: MainActivity) {
         val list = activity.findViewById<android.widget.LinearLayout>(R.id.allAppsList) ?: return
         val status = activity.findViewById<TextView>(R.id.allAppsStatus)
         list.removeAllViews()
+        status?.visibility = View.VISIBLE
         status?.text = "Loading…"
+        val request = ++allAppsRequest
 
         val d = activity.resources.displayMetrics.density
-        val gap = (6 * d).toInt()
+        val gap = (8 * d).toInt()
 
         activity.appRepository.ioExecutor.execute {
             val pm = activity.packageManager
@@ -2620,7 +2662,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                     isClickable = true
 
                     background = activity.getDrawable(
-                        R.drawable.bg_hover_solid
+                        R.drawable.bg_set_row
                     )
 
                     layoutParams = LinearLayout.LayoutParams(
@@ -2641,7 +2683,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                     scaleType = ImageView.ScaleType.FIT_CENTER
 
                     background = android.graphics.drawable.ColorDrawable(
-                        0xFF2A2A2A.toInt()
+                        activity.getColor(R.color.set_line)
                     )
                 }
 
@@ -2718,6 +2760,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             }
 
             activity.runOnUiThread {
+                if (request != allAppsRequest) return@runOnUiThread
                 list.removeAllViews()
 
                 status?.visibility = android.view.View.GONE
@@ -2746,12 +2789,13 @@ class SettingsSidebarController(private val activity: MainActivity) {
                     }
                 }
 
-                list.getChildAt(1)?.requestFocus()
+                if (currentPage == SettingsPage.ALL_APPS && activity.sidebarOpen) firstRow(list)?.requestFocus()
             }
         }
     }
 
     private var detailPackage: String? = null
+    private var allAppsRequest = 0
 
     private fun setActionButton(btn: TextView?, enabled: Boolean, onClick: (() -> Unit)?) {
         if (btn == null) return
@@ -2823,7 +2867,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                         .removePrefix("android.permission. ")
                     val chip = TextView(activity).apply {
                         text = short
-                        setTextColor(0xFFCCCCCC.toInt())
+                        setTextColor(colorWhite)
                         textSize = 12f
                         setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
                         background = activity.getDrawable(R.drawable.bg_settings_perm_chip)
@@ -3086,7 +3130,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).also { it.bottomMargin = (6 * d).toInt() }
+            ).also { it.bottomMargin = (8 * d).toInt() }
             tag = "accordion_$pkg"
         }
 
@@ -3098,7 +3142,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 (56 * d).toInt()
             )
             setPadding((10 * d).toInt(), 0, (10 * d).toInt(), 0)
-            background = activity.getDrawable(R.drawable.bg_hover_solid)
+            background = activity.getDrawable(R.drawable.bg_set_row)
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -3209,14 +3253,15 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setPadding(padH, padV, padH, padV)
             isFocusable = true
             isClickable = true
-            background = activity.getDrawable(R.drawable.bg_hover_transparent)
+            background = activity.getDrawable(R.drawable.bg_set_row)
+            layoutParams = rowParams()
         }
         val icon = ImageView(activity).apply {
             val s = (36 * d).toInt()
             layoutParams = LinearLayout.LayoutParams(s, s)
             setImageDrawable(
                 try { activity.packageManager.getApplicationIcon(ch.packageName) }
-                catch (_: Exception) { null }
+                catch (_: Exception) { activity.getDrawable(R.drawable.ic_android_robot) }
             )
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
@@ -3240,6 +3285,8 @@ class SettingsSidebarController(private val activity: MainActivity) {
         })
         val toggle = android.widget.Switch(activity).apply {
             isChecked = enabled
+            thumbDrawable = activity.getDrawable(R.drawable.switch_thumb)
+            trackDrawable = activity.getDrawable(R.drawable.switch_track)
             isFocusable = false
             isClickable = false
         }
@@ -3284,7 +3331,9 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 setPadding(pad, pad, pad, pad)
                 isFocusable = true
                 isClickable = true
-                background = activity.getDrawable(R.drawable.nav_focus)
+                background = activity.getDrawable(R.drawable.bg_set_row)
+                layoutParams = rowParams()
+                tag = ch.id
                 alpha = if (selected) 1f else 0.75f
             }
             val radio = TextView(activity).apply {
@@ -3302,12 +3351,15 @@ class SettingsSidebarController(private val activity: MainActivity) {
             }
             row.addView(radio)
             row.addView(name)
-            row.setOnClickListener { onSelect(ch.id) }
+            row.setOnClickListener {
+                onSelect(ch.id)
+                container.findViewWithTag<View>(ch.id)?.requestFocus()
+            }
             row.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN &&
                     (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
                 ) {
-                    onSelect(ch.id); true
+                    row.performClick(); true
                 } else false
             }
             container.addView(row)
@@ -3322,7 +3374,8 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setPadding(pad, pad, pad, pad)
             isFocusable = true
             isClickable = true
-            background = activity.getDrawable(R.drawable.nav_focus)
+            background = activity.getDrawable(R.drawable.bg_set_row)
+            layoutParams = rowParams()
         }
         val icon = ImageView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -3330,7 +3383,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 (36 * activity.resources.displayMetrics.density).toInt()
             )
             setImageDrawable(
-                try { activity.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
+                try { activity.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { activity.getDrawable(R.drawable.ic_android_robot) }
             )
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
@@ -3361,6 +3414,15 @@ class SettingsSidebarController(private val activity: MainActivity) {
         row.setOnClickListener { onClick() }
         return row
     }
+
+    private fun rowParams() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { bottomMargin = (8 * density).toInt() }
+
+    /** First focusable child, skipping section titles and hint texts. */
+    private fun firstRow(list: LinearLayout?): View? =
+        list?.let { l -> (0 until l.childCount).map { l.getChildAt(it) }.firstOrNull { it.isFocusable } }
 
     private fun emptyHintView(msg: String): TextView = TextView(activity).apply {
         text = msg
