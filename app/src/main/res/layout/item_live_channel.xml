@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="160dp" android:layout_height="90dp" android:background="@drawable/bg_live_card"
+    android:focusable="true" android:clickable="true">
+    <TextView android:id="@+id/liveName" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:padding="8dp" android:textColor="#FFFFFF" android:textSize="12sp" />
+    <ImageView android:id="@+id/liveLogo" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layout_margin="3dp" android:paddingHorizontal="14dp" android:paddingVertical="10dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+</FrameLayout>

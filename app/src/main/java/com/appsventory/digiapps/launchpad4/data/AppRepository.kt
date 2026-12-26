@@ -1,5 +1,6 @@
 package com.appsventory.digiapps.launchpad4.data
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -21,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * package-changed broadcast). Icon/banner juga di-cache in-memory per package supaya
  * GridView tidak decode ulang tiap kali item di-bind (mis. saat scroll).
  */
-class AppRepository(private val appContext: Context) {
+class AppRepository(appContext: Context) {
 
     private val pm: PackageManager = appContext.packageManager
     private val ownPackage: String = appContext.packageName
@@ -70,7 +71,24 @@ class AppRepository(private val appContext: Context) {
             Triple(banner, icon, label)
         }
 
-    fun launchIntentFor(pkg: String): Intent? = pm.getLaunchIntentForPackage(pkg)
+    fun launchIntentFor(pkg: String): Intent? {
+        for (category in listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER)) {
+            val query = Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(pkg)
+            val activities = try {
+                pm.queryIntentActivities(query, PackageManager.MATCH_ALL)
+            } catch (_: Exception) {
+                pm.queryIntentActivities(query, 0)
+            }
+            val activity = activities.firstOrNull { it.activityInfo?.packageName == pkg }?.activityInfo
+                ?: continue
+
+            return Intent(Intent.ACTION_MAIN)
+                .addCategory(category)
+                .setComponent(ComponentName(pkg, activity.name))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        }
+        return pm.getLaunchIntentForPackage(pkg)
+    }
 
     fun applicationInfoOrNull(pkg: String): ApplicationInfo? =
         try { pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { null }

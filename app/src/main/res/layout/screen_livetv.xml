@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:id="@+id/liveTvContent" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:visibility="gone" android:paddingHorizontal="32dp" android:paddingTop="12dp">
+        <ScrollView android:layout_marginEnd="16dp" android:layout_width="168dp" android:layout_height="match_parent" android:scrollbars="none" ><LinearLayout android:id="@+id/liveTvCategoryFilterRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="40dp" /></ScrollView>
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:orientation="vertical">
+            <LinearLayout android:id="@+id/liveTvHeroCard" android:layout_width="match_parent" android:layout_height="128dp"
+                android:paddingHorizontal="16dp" android:gravity="center_vertical">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:id="@+id/liveTvHeroChannel" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="#B3FFFFFF"/>
+                    <TextView android:id="@+id/liveTvHeroTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="26sp" android:textColor="#FFFFFF" android:textStyle="bold"/>
+                    <TextView android:id="@+id/liveTvHeroMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="#B3FFFFFF"/>
+                    <ProgressBar android:id="@+id/liveTvHeroProgress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="8dp" android:progressTint="#4C9AFF" android:progressBackgroundTint="#55808080" />
+                </LinearLayout>
+                <ImageView android:id="@+id/liveTvHeroLogo" android:layout_width="150dp" android:layout_height="84dp"
+                    android:layout_marginStart="24dp" android:padding="12dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+            </LinearLayout>
+            <TextView android:id="@+id/liveTvEmpty" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:padding="24dp" android:visibility="gone" android:textColor="#FFFFFF" android:textSize="16sp"
+                android:lineSpacingExtra="6dp" android:text="Belum ada channel favorit.\nDi Digi TV, tahan tombol OK pada channel di daftar pemutar, lalu pilih Favoritkan." />
+            <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:scrollbars="none" android:clipToPadding="false"><GridLayout android:id="@+id/liveTvChannelRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="6" android:paddingHorizontal="8dp" android:paddingTop="16dp" android:paddingBottom="80dp" android:clipChildren="false" android:clipToPadding="false" /></ScrollView>
+        </LinearLayout>
+    </LinearLayout>
+</merge>

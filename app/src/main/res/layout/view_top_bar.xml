@@ -167,6 +167,37 @@
                     </FrameLayout>
 
                     <FrameLayout
+                        android:id="@+id/liveTvButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="4dp"
+                        android:minWidth="76dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:focusable="true"
+                        android:background="@drawable/nav_focus"
+                        android:nextFocusLeft="@id/appsButton"
+                        android:nextFocusRight="@id/weatherButton">
+                        <TextView
+                            android:id="@+id/liveTvButtonLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:text="Live TV"
+                            android:textColor="#FFFFFF"
+                            android:textSize="14sp"
+                            android:includeFontPadding="false" />
+                        <View
+                            android:id="@+id/liveTvDot"
+                            android:layout_width="5dp"
+                            android:layout_height="5dp"
+                            android:layout_gravity="bottom|center_horizontal"
+                            android:layout_marginBottom="2dp"
+                            android:background="@drawable/tab_dot"
+                            android:visibility="gone" />
+                    </FrameLayout>
+
+                    <FrameLayout
                         android:id="@+id/weatherButton"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"

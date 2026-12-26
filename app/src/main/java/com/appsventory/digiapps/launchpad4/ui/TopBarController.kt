@@ -47,7 +47,7 @@ class TopBarController(private val activity: MainActivity) {
     private var searchState = SearchState.IDLE
     private val searchResults by lazy {
         SearchResultsController(activity).also { ctrl ->
-            ctrl.onRequestClose = { closeSearchFully(clearQuery = true) }
+            ctrl.onRequestClose = { closeSearchFully() }
         }
     }
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -104,7 +104,7 @@ class TopBarController(private val activity: MainActivity) {
                 if (hasFocus) {
                     // Leaving Search icon toward another tab while Search is open → close Search
                     if (searchState != SearchState.IDLE) {
-                        closeSearchFully(clearQuery = true)
+                        closeSearchFully()
                     }
                     activity.showTab(tab)
                     label.setTextColor(focusTextDark)
@@ -122,6 +122,7 @@ class TopBarController(private val activity: MainActivity) {
         bindTab(activity.appsButton, MainActivity.Tab.APPS, activity.appsButtonLabel)
         bindTab(activity.filesButton, MainActivity.Tab.FILES, activity.filesButtonLabel)
         bindTab(activity.weatherButton, MainActivity.Tab.WEATHER, activity.weatherButtonLabel)
+        bindTab(activity.liveTvButton, MainActivity.Tab.LIVE_TV, activity.liveTvButtonLabel)
 
         // ── Search icon: focus only highlights; OK activates ──
         searchButton.setOnFocusChangeListener { _, hasFocus ->
@@ -344,31 +345,31 @@ class TopBarController(private val activity: MainActivity) {
      * EXPANDED → clear query, collapse, focus Search icon.
      */
     fun handleBackSearch(): Boolean {
-        if (searchState == SearchState.IDLE && !searchResults.isVisible()) return false
-
         return when (searchState) {
             SearchState.KEYBOARD -> {
-                // If the system IME already ate the previous Back and is gone,
-                // this Back must fully close — not re-enter EXPANDED.
                 if (!imeVisible) {
-                    closeSearchFully(clearQuery = true)
+                    closeSearchFully()
                     restoreFocusToSearchIcon()
                 } else {
                     enterExpandedFromKeyboard()
                 }
                 true
             }
+
             SearchState.EXPANDED -> {
-                closeSearchFully(clearQuery = true)
+                closeSearchFully()
                 restoreFocusToSearchIcon()
                 true
             }
+
             SearchState.IDLE -> {
                 if (searchResults.isVisible()) {
                     searchResults.hide()
                     restoreFocusToSearchIcon()
                     true
-                } else false
+                } else {
+                    false
+                }
             }
         }
     }
@@ -390,16 +391,18 @@ class TopBarController(private val activity: MainActivity) {
         }
     }
 
-    private fun closeSearchFully(clearQuery: Boolean) {
+    private fun closeSearchFully() {
         val searchButton = activity.findViewById<ImageView>(R.id.searchButton)
         val searchOverlay = activity.findViewById<View>(R.id.searchOverlay)
         val searchInput = activity.findViewById<EditText>(R.id.searchInput)
 
         debounceRunnable?.let { mainHandler.removeCallbacks(it) }
         debounceRunnable = null
+
         searchState = SearchState.IDLE
         searchResults.hide()
-        if (clearQuery && searchInput != null) {
+
+        if (searchInput != null) {
             suppressQueryCallback = true
             try {
                 searchInput.setText("")
@@ -407,11 +410,10 @@ class TopBarController(private val activity: MainActivity) {
                 suppressQueryCallback = false
             }
         }
+
         hideOverlay(searchOverlay, searchInput, searchButton)
-        // Restore Shell nextFocus links without forcing focus onto Profile
         wireShellFocusChain()
-        // Do not set white here when we are about to focus Search — restoreFocusToSearchIcon
-        // applies the focused tint. Only reset when Search is not the focus target.
+
         if (searchButton != null && !searchButton.isFocused) {
             searchButton.setColorFilter(white)
         }

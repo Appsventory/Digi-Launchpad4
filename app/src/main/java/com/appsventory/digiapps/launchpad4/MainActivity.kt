@@ -215,22 +215,27 @@ class MainActivity : Activity() {
     private lateinit var homeContent: View
     private lateinit var weatherContent: View
     private lateinit var filesContent: View
+    private lateinit var liveTv: com.appsventory.digiapps.launchpad4.ui.LiveTvController
+    internal lateinit var liveTvContent: View
     private lateinit var contentHost: ViewGroup
 
     internal lateinit var homeButton: View
     internal lateinit var appsButton: View
     internal lateinit var filesButton: View
     internal lateinit var weatherButton: View
+    internal lateinit var liveTvButton: View
 
     internal lateinit var homeButtonLabel: TextView
     internal lateinit var appsButtonLabel: TextView
     internal lateinit var filesButtonLabel: TextView
     internal lateinit var weatherButtonLabel: TextView
+    internal lateinit var liveTvButtonLabel: TextView
 
     private lateinit var homeDot: View
     private lateinit var appsDot: View
     private lateinit var filesDot: View
     private lateinit var weatherDot: View
+    private lateinit var liveTvDot: View
 
     internal lateinit var clockTime: TextView
     internal lateinit var clockAppName: TextView
@@ -301,11 +306,20 @@ class MainActivity : Activity() {
     /** Insertion-ordered so Home row order matches persisted order. */
     internal val customChannelIds = linkedSetOf<Long>()
 
+    internal fun isDigiTvInstalled(): Boolean {
+        return try {
+            packageManager.getPackageInfo("com.appsventory.digiapps.digitv", 0) != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     internal enum class Tab {
         HOME,
         APPS,
         FILES,
-        WEATHER
+        WEATHER,
+        LIVE_TV
     }
 
     private var activeTab = Tab.HOME
@@ -853,6 +867,9 @@ class MainActivity : Activity() {
         filesContent =
             findViewById(R.id.filesContent)
 
+        liveTvContent =
+            findViewById(R.id.liveTvContent)
+
         contentHost =
             findViewById(R.id.contentHost)
 
@@ -868,6 +885,9 @@ class MainActivity : Activity() {
         weatherButton =
             findViewById(R.id.weatherButton)
 
+        liveTvButton =
+            findViewById(R.id.liveTvButton)
+
         homeButtonLabel =
             findViewById(R.id.homeButtonLabel)
 
@@ -880,6 +900,9 @@ class MainActivity : Activity() {
         weatherButtonLabel =
             findViewById(R.id.weatherButtonLabel)
 
+        liveTvButtonLabel =
+            findViewById(R.id.liveTvButtonLabel)
+
         homeDot =
             findViewById(R.id.homeDot)
 
@@ -891,6 +914,11 @@ class MainActivity : Activity() {
 
         weatherDot =
             findViewById(R.id.weatherDot)
+
+        liveTvDot =
+            findViewById(R.id.liveTvDot)
+
+        liveTv = com.appsventory.digiapps.launchpad4.ui.LiveTvController(this, ::launchDigiTvApp)
 
         clockTime =
             findViewById(R.id.clockTime)
@@ -3932,9 +3960,10 @@ class MainActivity : Activity() {
                 Tab.APPS -> appsButton
                 Tab.FILES -> filesButton
                 Tab.WEATHER -> weatherButton
+                Tab.LIVE_TV -> liveTvButton
             }
         }
-        val allTabs = listOf(Tab.HOME, Tab.APPS, Tab.FILES, Tab.WEATHER)
+        val allTabs = listOf(Tab.HOME, Tab.APPS, Tab.FILES, Tab.WEATHER, Tab.LIVE_TV)
         // Sembunyikan dulu semua
         for (t in allTabs) {
             buttonFor(t).visibility = View.GONE
@@ -4061,12 +4090,13 @@ class MainActivity : Activity() {
                 Tab.APPS -> appsButton
                 Tab.FILES -> filesButton
                 Tab.WEATHER -> weatherButton
+                Tab.LIVE_TV -> liveTvButton
             }
             if (btn.visibility == View.VISIBLE && btn !in navCandidates) navCandidates += btn
         }
         // Fallback if order empty
         if (navCandidates.isEmpty()) {
-            listOfNotNull(searchBtn, homeButton, appsButton, filesButton, weatherButton)
+            listOfNotNull(searchBtn, homeButton, appsButton, filesButton, weatherButton, liveTvButton)
                 .filter { it.visibility == View.VISIBLE }
                 .let { navCandidates += it }
         }
@@ -4116,6 +4146,9 @@ class MainActivity : Activity() {
 
             Tab.WEATHER ->
                 weatherButton
+
+            Tab.LIVE_TV ->
+                liveTvButton
         }
 
     // ─────────────────────────────────────────────
@@ -5444,6 +5477,8 @@ class MainActivity : Activity() {
         animate: Boolean = true
     ) {
 
+        if (::liveTv.isInitialized) liveTv.onTab(tab == Tab.LIVE_TV)
+
         if (
             tab == activeTab &&
             !animate
@@ -5629,6 +5664,13 @@ class MainActivity : Activity() {
                 View.GONE
             }
 
+        liveTvContent.visibility =
+            if (tab == Tab.LIVE_TV) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
         weatherContent.visibility =
             if (tab == Tab.WEATHER) {
                 View.VISIBLE
@@ -5664,6 +5706,9 @@ class MainActivity : Activity() {
 
             Tab.WEATHER ->
                 weatherContent
+
+            Tab.LIVE_TV ->
+                liveTvContent
         }
 
     private fun applyTabStyle(
@@ -5693,6 +5738,13 @@ class MainActivity : Activity() {
 
         weatherDot.visibility =
             if (tab == Tab.WEATHER) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+        liveTvDot.visibility =
+            if (tab == Tab.LIVE_TV) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -5734,6 +5786,15 @@ class MainActivity : Activity() {
             }
         )
 
+        liveTvButtonLabel.setTypeface(
+            null,
+            if (tab == Tab.LIVE_TV) {
+                Typeface.BOLD
+            } else {
+                Typeface.NORMAL
+            }
+        )
+
         if (!homeButton.isFocused) {
             homeButtonLabel.setTextColor(
                 colorWhite
@@ -5756,6 +5817,25 @@ class MainActivity : Activity() {
             weatherButtonLabel.setTextColor(
                 colorWhite
             )
+        }
+
+        if (!liveTvButton.isFocused) {
+            liveTvButtonLabel.setTextColor(
+                colorWhite
+            )
+        }
+    }
+
+    fun launchDigiTvApp() {
+        val intent = packageManager.getLaunchIntentForPackage("com.appsventory.digiapps.digitv")
+        if (intent != null) {
+            try {
+                startActivity(intent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Gagal membuka Digi TV", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(this, "Aplikasi Digi TV belum terinstal", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -5801,6 +5881,9 @@ class MainActivity : Activity() {
     override fun onResume() {
 
         super.onResume()
+
+        // Favorit bisa berubah saat kembali dari Digi TV
+        if (::liveTv.isInitialized && activeTab == Tab.LIVE_TV) liveTv.refresh()
 
         loadApplications()
 
@@ -5863,6 +5946,8 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(
             null
         )
+
+        if (::liveTv.isInitialized) liveTv.release()
 
         imageExecutor.shutdownNow()
 

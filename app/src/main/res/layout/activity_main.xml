@@ -74,6 +74,9 @@
 
             <!-- WEATHER -->
             <include layout="@layout/screen_weather" />
+
+            <!-- LIVE TV -->
+            <include layout="@layout/screen_livetv" />
         </FrameLayout>
     </LinearLayout>
 
