@@ -307,10 +307,13 @@ class MainActivity : Activity() {
     internal val customChannelIds = linkedSetOf<Long>()
 
     internal fun isDigiTvInstalled(): Boolean {
-        return try {
-            packageManager.getPackageInfo("com.appsventory.digiapps.digitv", 0) != null
-        } catch (_: Exception) {
-            false
+        val pkgs = listOf("com.appsventory.digiapps.digitv", "com.appsventory.digitv")
+        return pkgs.any { p ->
+            try {
+                packageManager.getPackageInfo(p, 0) != null
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
@@ -349,6 +352,9 @@ class MainActivity : Activity() {
         ) {
             appRepository.clearVisualCache()
             loadApplications()
+
+            val navOrder = settingsSidebar.readNavTabOrder()
+            applyNavTabOrder(navOrder)
 
             if (sidebarOpen) {
                 settingsSidebar.populateChannelList()
@@ -1155,14 +1161,23 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Border fokus digambar di kartu (bukan root yang juga memuat label). */
+    /**
+     * Border fokus di kartu (bukan root yang juga memuat label). Panggil SETELAH
+     * listener fokus lain dipasang, karena listener itu diteruskan dari sini.
+     * duplicateParentState tidak dipakai: kalau di-set setelah view ditambahkan,
+     * parent tidak meneruskan perubahan state dan border tertinggal.
+     */
     private fun addFocusBorder(view: View) {
-        val card = view.findViewById<View>(R.id.appCard)
+        val card = (view.findViewById<View>(R.id.appCard)
             ?: view.findViewById(R.id.channelCard)
-            ?: view
-        (card as? android.widget.FrameLayout)?.foreground =
-            getDrawable(R.drawable.fg_card_focus)
-        if (card !== view) card.isDuplicateParentStateEnabled = true
+            ?: view) as? android.widget.FrameLayout ?: return
+        val ring = getDrawable(R.drawable.fg_card_ring)
+        val previous = view.onFocusChangeListener
+        card.foreground = if (view.isFocused) ring else null
+        view.setOnFocusChangeListener { v, hasFocus ->
+            previous?.onFocusChange(v, hasFocus)
+            card.foreground = if (hasFocus) ring else null
+        }
     }
 
     /**
@@ -1186,8 +1201,6 @@ class MainActivity : Activity() {
         onFocusGained: (() -> Unit)? = null,
         onFocusLost: (() -> Unit)? = null
     ) {
-
-        addFocusBorder(view)
 
         view.setOnFocusChangeListener { v, hasFocus ->
 
@@ -1239,6 +1252,8 @@ class MainActivity : Activity() {
                 onFocusLost?.invoke()
             }
         }
+
+        addFocusBorder(view)
     }
 
     /**
@@ -2115,6 +2130,11 @@ class MainActivity : Activity() {
 
         attachShelfFocusAnimation(frame)
 
+        frame.setOnLongClickListener {
+            channelManage.start(it)
+            true
+        }
+
         frame.setOnKeyListener {
                 v,
                 keyCode,
@@ -2368,12 +2388,17 @@ class MainActivity : Activity() {
         }
 
 
+        view.setOnLongClickListener {
+            channelManage.start(it)
+            true
+        }
+
         // ─────────────────────────────────────────
         // CLICK
         // ─────────────────────────────────────────
 
         view.setOnClickListener {
-            if (channelManage.isReorderMode()) return@setOnClickListener
+            if (channelManage.isOpen()) return@setOnClickListener
 
             val intent =
                 tvChannelRepository.intentFor(
@@ -4274,57 +4299,54 @@ class MainActivity : Activity() {
         return false
     }
 
-    /**
-     * Restore D-pad focus to the Home channel that opened the order sidebar.
-     * Uses stable [channelId] because loadCustomChannelRow may have rebuilt views.
-     */
-    internal fun restoreFocusToChannel(channelId: Long, fallback: View?) {
-        if (channelId >= 0L) {
-            // channelFocusGrid rows align with enabled channel order
-            val order = customChannelIds.toList()
-            val rowIndex = order.indexOf(channelId)
-            if (rowIndex >= 0) {
-                val line = channelFocusGrid.getOrNull(rowIndex)
-                val card = line?.firstOrNull()
-                if (card != null && card.isAttachedToWindow) {
-                    card.requestFocus()
-                    ensureCardVisible(card)
-                    return
-                }
-            }
-            // Search all cards for matching ChannelPos.channelId
-            for (line in channelFocusGrid) {
-                for (card in line) {
-                    val pos = card.tag as? ChannelPos
-                    if (pos != null && pos.channelId == channelId && card.isAttachedToWindow) {
-                        card.requestFocus()
-                        ensureCardVisible(card)
-                        return
-                    }
-                }
-            }
+    /** Redupkan baris lain; null = kembalikan semua. Anak section: [judul, baris] berpasangan. */
+    internal fun highlightChannelRow(card: View?) {
+        val active = card?.let { c -> channelFocusGrid.indexOfFirst { c in it } } ?: -1
+        for (i in 0 until customChannelsSection.childCount) {
+            val on = card == null || i / 2 == active
+            customChannelsSection.getChildAt(i).animate().alpha(if (on) 1f else 0.3f).setDuration(150).start()
         }
-        if (fallback != null && fallback.isAttachedToWindow && fallback.visibility == View.VISIBLE) {
-            fallback.requestFocus()
-            return
-        }
-        // Last resort: first channel card — never Profile
-        channelFocusGrid.firstOrNull()?.firstOrNull()?.requestFocus()
     }
 
-    /** Focus the first card of a channel row (used during Reorder mode). */
-    internal fun focusChannelRowForReorder(rowIndex: Int) {
-        val line = channelFocusGrid.getOrNull(rowIndex) ?: return
-        val card = line.firstOrNull() ?: return
-        card.post {
-            card.requestFocus()
-            ensureCardVisible(card)
-            // Soft highlight: scale slightly
-            card.animate().scaleX(1.06f).scaleY(1.06f).setDuration(120).start()
-            line.drop(1).forEach { other ->
-                other.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+    /**
+     * Geser baris yang memuat [card]. Yang dilepas-pasang adalah baris tetangga,
+     * jadi kartu berfokus tidak pernah detach (fokus tidak loncat ke Profile).
+     */
+    internal fun moveChannelRow(card: View, delta: Int): Boolean {
+        val from = channelFocusGrid.indexOfFirst { card in it }
+        val to = from + delta
+        if (from < 0 || to !in channelFocusGrid.indices) return false
+        if (customChannelsSection.childCount != channelFocusGrid.size * 2) return false
+
+        val title = customChannelsSection.getChildAt(to * 2)
+        val scroll = customChannelsSection.getChildAt(to * 2 + 1)
+        customChannelsSection.removeView(title)
+        customChannelsSection.removeView(scroll)
+        customChannelsSection.addView(title, from * 2)
+        customChannelsSection.addView(scroll, from * 2 + 1)
+
+        java.util.Collections.swap(channelFocusGrid, from, to)
+        for (row in intArrayOf(from, to)) {
+            channelFocusGrid[row].forEach { v ->
+                (v.tag as? ChannelPos)?.let { v.tag = it.copy(row = row) }
             }
         }
+        card.post { ensureCardVisible(card) }
+        return true
+    }
+
+    internal fun saveChannelRowOrder() {
+        val visible = channelFocusGrid.mapNotNull { (it.firstOrNull()?.tag as? ChannelPos)?.channelId }
+        if (visible.isEmpty()) return
+        val all = visible + customChannelIds.filterNot { it in visible }
+        customChannelIds.clear()
+        customChannelIds.addAll(all)
+        val joined = all.joinToString(",")
+        prefs.edit()
+            .putString(PrefsKeys.CUSTOM_CHANNEL_ORDER, joined)
+            .putString(PrefsKeys.CUSTOM_CHANNEL_IDS, joined)
+            .apply()
+        wireHomeRowFocus()
     }
 
     private fun handleChannelCardKey(
@@ -4333,16 +4355,15 @@ class MainActivity : Activity() {
         event: KeyEvent
     ): Boolean {
 
+        if (channelManage.isOpen()) {
+            return channelManage.handleKey(event)
+        }
+
         if (
             event.action !=
             KeyEvent.ACTION_DOWN
         ) {
             return false
-        }
-
-        // Channel order sidebar open: never let Home cards steal D-pad
-        if (channelManage.isOpen()) {
-            return channelManage.handleReorderKey(keyCode, event)
         }
 
         val pos =
@@ -4454,11 +4475,6 @@ class MainActivity : Activity() {
                         prev
                     )
                 } else {
-                    // Leftmost item: reveal this row's controls beside content
-                    if (event.repeatCount == 0) {
-                        val cid = pos.channelId
-                        if (cid >= 0L) channelManage.open(v, cid)
-                    }
                 }
 
                 return true
@@ -4767,6 +4783,18 @@ class MainActivity : Activity() {
             // Sudah di root launcher (Home/Apps/Weather/Files root):
             // jangan finish / recreate — layar hitam. Cukup telan event.
             return true
+        }
+
+        // Mode pindah channel: D-pad milik mode ini, jangan sampai navigasi memindah fokus.
+        if (channelManage.isOpen()) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER -> return channelManage.handleKey(event)
+            }
         }
 
         if (
@@ -5852,6 +5880,10 @@ class MainActivity : Activity() {
     override fun onResume() {
 
         super.onResume()
+
+        // Refresh navigation bar when returning from app install/uninstall
+        val navOrder = settingsSidebar.readNavTabOrder()
+        applyNavTabOrder(navOrder)
 
         // Favorit bisa berubah saat kembali dari Digi TV
         if (::liveTv.isInitialized && activeTab == Tab.LIVE_TV) liveTv.refresh()

@@ -57,6 +57,8 @@ class SearchResultsController(private val activity: MainActivity) {
     private val colorWhite = 0xFFFFFFFF.toInt()
     private val colorMuted = 0x99FFFFFF.toInt()
     private val colorAccent = 0xFF4FC3F7.toInt()
+    /** Putih, berubah gelap saat tile induknya fokus. */
+    private val focusColors by lazy { activity.getColorStateList(R.color.weather_slot_text) }
 
     fun isVisible(): Boolean = visible
 
@@ -179,15 +181,15 @@ class SearchResultsController(private val activity: MainActivity) {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 14 * d
-                setColor(0xF0121418.toInt())
+                cornerRadius = 24 * d
+                setColor(0xF5111316.toInt())
                 setStroke((1 * d).toInt(), 0x33FFFFFF)
             }
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             )
-            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            setPadding((24 * d).toInt(), (16 * d).toInt(), (24 * d).toInt(), (16 * d).toInt())
         }
 
         statusView = TextView(activity).apply {
@@ -221,30 +223,13 @@ class SearchResultsController(private val activity: MainActivity) {
         p.post { syncPanelBounds() }
     }
 
-    private fun measureShellChromeWidth(): Pair<Int, Int> {
-        val d = density
-        val profile = activity.findViewById<View>(R.id.profileButton)
-        val action = activity.findViewById<View>(R.id.actionPill)
-        val main = activity.findViewById<View>(R.id.mainContent)
-        val fallback = ((main?.width ?: activity.resources.displayMetrics.widthPixels) * 0.62f)
-            .toInt().coerceIn((300 * d).toInt(), (720 * d).toInt())
-        if (profile == null || action == null) return fallback to (28 * d).toInt()
-        val locP = IntArray(2)
-        val locA = IntArray(2)
-        profile.getLocationInWindow(locP)
-        action.getLocationInWindow(locA)
-        val width = (locA[0] + action.width - locP[0]).coerceIn((260 * d).toInt(), (800 * d).toInt())
-        val root = activity.findViewById<View>(R.id.root)
-        val locR = IntArray(2)
-        root?.getLocationInWindow(locR)
-        val left = (locP[0] - (locR.getOrNull(0) ?: 0)).coerceAtLeast(0)
-        return width to left
-    }
-
     private fun syncPanelBounds() {
         val p = panel ?: return
         val d = density
-        val (w, left) = measureShellChromeWidth()
+        val rootW = activity.findViewById<View>(R.id.root)?.width?.takeIf { it > 0 }
+            ?: activity.resources.displayMetrics.widthPixels
+        val left = (40 * d).toInt()
+        val w = rootW - left * 2
         val topBar = activity.findViewById<View>(R.id.topBar)
         val root = activity.findViewById<View>(R.id.root)
         val lp = p.layoutParams as? FrameLayout.LayoutParams ?: return
@@ -260,6 +245,13 @@ class SearchResultsController(private val activity: MainActivity) {
             lp.topMargin = (72 * d).toInt()
         }
         p.layoutParams = lp
+        scrollView?.let { sv ->
+            val rootH = root?.height?.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
+            val height = (rootH - lp.topMargin - (84 * d).toInt()).coerceAtLeast((200 * d).toInt())
+            if (sv.layoutParams.height != height) {
+                sv.layoutParams = sv.layoutParams.apply { this.height = height }
+            }
+        }
         contentWidthPx = (w - p.paddingLeft - p.paddingRight).coerceAtLeast((200 * d).toInt())
     }
 
@@ -363,7 +355,7 @@ class SearchResultsController(private val activity: MainActivity) {
     private fun wrapHorizontalScroll(row: LinearLayout): HorizontalScrollView {
         val d = density
         // Fixed single-row height — never grows with result count
-        val rowH = (96 * d).toInt()
+        val rowH = (112 * d).toInt()
         return HorizontalScrollView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -374,7 +366,7 @@ class SearchResultsController(private val activity: MainActivity) {
             clipToPadding = false
             clipChildren = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            setPadding(0, (2 * d).toInt(), 0, (6 * d).toInt())
+            setPadding((6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt())
             // Row itself is horizontal only — no wrapping
             row.orientation = LinearLayout.HORIZONTAL
             addView(row, LinearLayout.LayoutParams(
@@ -388,12 +380,12 @@ class SearchResultsController(private val activity: MainActivity) {
 
     private fun appTile(hit: AppHit): View {
         val d = density
-        val tileW = (72 * d).toInt()
+        val tileW = (132 * d).toInt()
         val tile = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(tileW, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .also { it.marginEnd = (8 * d).toInt() }
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(tileW, (96 * d).toInt())
+                .also { it.marginEnd = (14 * d).toInt() }
             setPadding((4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt())
             isFocusable = true
             isFocusableInTouchMode = true
@@ -413,8 +405,9 @@ class SearchResultsController(private val activity: MainActivity) {
         })
         tile.addView(TextView(activity).apply {
             text = hit.label
-            setTextColor(colorWhite)
-            textSize = 10f
+            setTextColor(focusColors)
+            isDuplicateParentStateEnabled = true
+            textSize = 13f
             maxLines = 1
             isSingleLine = true
             gravity = Gravity.CENTER_HORIZONTAL
@@ -424,6 +417,7 @@ class SearchResultsController(private val activity: MainActivity) {
         })
         tile.setOnFocusChangeListener { v, has ->
             v.background = tileBg(has)
+            v.animate().scaleX(if (has) 1.07f else 1f).scaleY(if (has) 1.07f else 1f).setDuration(120).start()
             if (has) {
                 scrollHorizontallyTo(v)
                 scrollVerticallyTo(v)
@@ -435,12 +429,12 @@ class SearchResultsController(private val activity: MainActivity) {
 
     private fun fileTile(hit: FileHit): View {
         val d = density
-        val tileW = (88 * d).toInt()
+        val tileW = (148 * d).toInt()
         val tile = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(tileW, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .also { it.marginEnd = (8 * d).toInt() }
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(tileW, (96 * d).toInt())
+                .also { it.marginEnd = (14 * d).toInt() }
             setPadding((4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt())
             isFocusable = true
             isFocusableInTouchMode = true
@@ -451,13 +445,15 @@ class SearchResultsController(private val activity: MainActivity) {
             val s = (28 * d).toInt()
             layoutParams = LinearLayout.LayoutParams(s, s).also { it.gravity = Gravity.CENTER_HORIZONTAL }
             setImageResource(R.drawable.ic_grid)
-            setColorFilter(if (hit.file.isDirectory) colorAccent else colorWhite)
+            imageTintList = focusColors
+            isDuplicateParentStateEnabled = true
             isFocusable = false
         })
         tile.addView(TextView(activity).apply {
             text = hit.file.name
-            setTextColor(colorWhite)
-            textSize = 10f
+            setTextColor(focusColors)
+            isDuplicateParentStateEnabled = true
+            textSize = 13f
             maxLines = 1
             isSingleLine = true
             gravity = Gravity.CENTER_HORIZONTAL
@@ -467,8 +463,10 @@ class SearchResultsController(private val activity: MainActivity) {
         })
         tile.addView(TextView(activity).apply {
             text = if (hit.file.isDirectory) "Folder" else (hit.file.parentFile?.name ?: "File")
-            setTextColor(colorMuted)
-            textSize = 9f
+            setTextColor(focusColors)
+            isDuplicateParentStateEnabled = true
+            alpha = 0.65f
+            textSize = 11f
             maxLines = 1
             gravity = Gravity.CENTER_HORIZONTAL
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -476,6 +474,7 @@ class SearchResultsController(private val activity: MainActivity) {
         })
         tile.setOnFocusChangeListener { v, has ->
             v.background = tileBg(has)
+            v.animate().scaleX(if (has) 1.07f else 1f).scaleY(if (has) 1.07f else 1f).setDuration(120).start()
             if (has) {
                 scrollHorizontallyTo(v)
                 scrollVerticallyTo(v)
@@ -491,9 +490,9 @@ class SearchResultsController(private val activity: MainActivity) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (44 * d).toInt()
+                LinearLayout.LayoutParams.MATCH_PARENT, (56 * d).toInt()
             )
-            setPadding((8 * d).toInt(), 0, (8 * d).toInt(), 0)
+            setPadding((20 * d).toInt(), 0, (20 * d).toInt(), 0)
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -503,7 +502,8 @@ class SearchResultsController(private val activity: MainActivity) {
             val s = (22 * d).toInt()
             layoutParams = LinearLayout.LayoutParams(s, s)
             setImageResource(R.drawable.ic_search)
-            setColorFilter(colorAccent)
+            imageTintList = focusColors
+            isDuplicateParentStateEnabled = true
             isFocusable = false
         })
         val texts = LinearLayout(activity).apply {
@@ -511,10 +511,12 @@ class SearchResultsController(private val activity: MainActivity) {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 .also { it.marginStart = (10 * d).toInt() }
             isFocusable = false
+            isDuplicateParentStateEnabled = true
         }
         texts.addView(TextView(activity).apply {
             text = "Search the web for \"$q\""
-            setTextColor(colorWhite)
+            setTextColor(focusColors)
+            isDuplicateParentStateEnabled = true
             textSize = 13f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -522,8 +524,10 @@ class SearchResultsController(private val activity: MainActivity) {
         })
         texts.addView(TextView(activity).apply {
             text = "Opens in your default browser"
-            setTextColor(colorMuted)
-            textSize = 10f
+            setTextColor(focusColors)
+            isDuplicateParentStateEnabled = true
+            alpha = 0.65f
+            textSize = 11f
             isFocusable = false
         })
         row.addView(texts)
@@ -537,20 +541,17 @@ class SearchResultsController(private val activity: MainActivity) {
 
     private fun tileBg(focused: Boolean) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = 8 * density
-        setColor(if (focused) 0x334FC3F7 else 0x14FFFFFF)
-        if (focused) setStroke((2 * density).toInt(), colorAccent)
-        else setStroke((1 * density).toInt(), 0x22FFFFFF)
+        cornerRadius = 16 * density
+        setColor(if (focused) colorWhite else 0x1FFFFFFF)
     }
 
     private fun sectionHeader(title: String): View {
         val d = density
         return TextView(activity).apply {
-            text = title.uppercase()
-            setTextColor(colorAccent)
-            textSize = 11f
+            text = title
+            setTextColor(colorWhite)
+            textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
-            letterSpacing = 0.06f
             setPadding(0, (8 * d).toInt(), 0, (4 * d).toInt())
             isFocusable = false
         }
