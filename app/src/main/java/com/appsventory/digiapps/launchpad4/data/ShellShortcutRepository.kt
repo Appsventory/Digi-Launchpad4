@@ -312,7 +312,7 @@ class ShellShortcutRepository(
         }
         if (shortcut.packageName.isNotBlank()) {
             try {
-                return pm.getApplicationIcon(shortcut.packageName)
+                return (com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(context, shortcut.packageName) ?: pm.getApplicationIcon(shortcut.packageName))
             } catch (_: Exception) { /* fall through */ }
         }
         return try {

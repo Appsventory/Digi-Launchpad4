@@ -398,7 +398,7 @@ class SearchResultsController(private val activity: MainActivity) {
             scaleType = ImageView.ScaleType.FIT_CENTER
             isFocusable = false
             try {
-                setImageDrawable(activity.packageManager.getApplicationIcon(hit.packageName))
+                setImageDrawable((com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, hit.packageName) ?: activity.packageManager.getApplicationIcon(hit.packageName)))
             } catch (_: Exception) {
                 setImageResource(R.drawable.ic_android_robot)
             }

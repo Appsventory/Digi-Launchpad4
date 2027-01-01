@@ -5877,9 +5877,16 @@ class MainActivity : Activity() {
         goToStartTabOnResume = true
     }
 
+    private val themeVersion = com.appsventory.digiapps.launchpad4.data.ThemeStore.version
+
     override fun onResume() {
 
         super.onResume()
+
+        if (themeVersion != com.appsventory.digiapps.launchpad4.data.ThemeStore.version) {
+            recreate()
+            return
+        }
 
         // Refresh navigation bar when returning from app install/uninstall
         val navOrder = settingsSidebar.readNavTabOrder()

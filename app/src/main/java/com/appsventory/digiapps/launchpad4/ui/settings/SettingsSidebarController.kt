@@ -1654,7 +1654,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                     layoutParams = LinearLayout.LayoutParams((36 * density).toInt(), (36 * density).toInt())
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     try {
-                        setImageDrawable(ai.loadIcon(activity.packageManager))
+                        setImageDrawable(com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, ai.packageName) ?: ai.loadIcon(activity.packageManager))
                     } catch (_: Exception) {
                         setImageResource(R.drawable.ic_android_robot)
                     }
@@ -2736,7 +2736,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             fun addAppRow(app: android.content.pm.ApplicationInfo) {
                 val label = labelOf(app)
                 val iconDr = try {
-                    app.loadIcon(pm)
+                    com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, app.packageName) ?: app.loadIcon(pm)
                 } catch (_: Exception) {
                     null
                 }
@@ -2915,7 +2915,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             pm.getApplicationInfo(pkg, 0)
         } catch (_: Exception) { null }
         val label = try { pm.getApplicationLabel(appInfo!!).toString() } catch (_: Exception) { pkg }
-        val iconDr = try { appInfo?.loadIcon(pm) } catch (_: Exception) { null }
+        val iconDr = try { com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, pkg) ?: appInfo?.loadIcon(pm) } catch (_: Exception) { null }
         var version = ""
         try {
             @Suppress("DEPRECATION")
@@ -3256,7 +3256,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             layoutParams = LinearLayout.LayoutParams(s, s)
             scaleType = ImageView.ScaleType.FIT_CENTER
             try {
-                setImageDrawable(activity.packageManager.getApplicationIcon(pkg))
+                setImageDrawable((com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, pkg) ?: activity.packageManager.getApplicationIcon(pkg)))
             } catch (_: Exception) {
                 setImageResource(R.drawable.ic_android_robot)
             }
@@ -3361,7 +3361,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             val s = (36 * d).toInt()
             layoutParams = LinearLayout.LayoutParams(s, s)
             setImageDrawable(
-                try { activity.packageManager.getApplicationIcon(ch.packageName) }
+                try { (com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, ch.packageName) ?: activity.packageManager.getApplicationIcon(ch.packageName)) }
                 catch (_: Exception) { activity.getDrawable(R.drawable.ic_android_robot) }
             )
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -3484,7 +3484,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 (36 * activity.resources.displayMetrics.density).toInt()
             )
             setImageDrawable(
-                try { activity.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { activity.getDrawable(R.drawable.ic_android_robot) }
+                try { (com.appsventory.digiapps.launchpad4.data.ThemeStore.icon(activity, pkg) ?: activity.packageManager.getApplicationIcon(pkg)) } catch (_: Exception) { activity.getDrawable(R.drawable.ic_android_robot) }
             )
             scaleType = ImageView.ScaleType.FIT_CENTER
         }

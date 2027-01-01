@@ -51,6 +51,8 @@ class AppRepository(appContext: Context) {
 
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
+    private val theme = ThemeStore.Active(appContext)
+
     fun clearVisualCache() {
         visualGen.incrementAndGet()
         visualCache.clear()
@@ -59,8 +61,12 @@ class AppRepository(appContext: Context) {
     /** (banner, icon, label) — banner null berarti pakai mode icon+nama. */
     fun visualsFor(application: ApplicationInfo): Triple<Drawable?, Drawable?, CharSequence> =
         visualCache.getOrPut(application.packageName) {
-            val banner: Drawable? = try { application.loadBanner(pm) } catch (_: Exception) { null }
-            val icon: Drawable? = if (banner == null) {
+            val pkg = application.packageName
+            val themeBanner = theme.drawable(pkg, "banner")
+            val themeIcon = if (themeBanner == null) theme.drawable(pkg, "icon") else null
+            val banner: Drawable? = themeBanner ?: if (themeIcon != null) null else
+                try { application.loadBanner(pm) } catch (_: Exception) { null }
+            val icon: Drawable? = themeIcon ?: if (banner == null) {
                 try { application.loadIcon(pm) } catch (_: Exception) { null }
             } else null
             val label: CharSequence = try {
