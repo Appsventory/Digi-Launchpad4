@@ -1383,45 +1383,41 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun moveFavorite(
-        pkg: String,
-        dir: Int
-    ) {
+    /** Geser kartu favorite. Tetangganya yang dilepas-pasang, jadi fokus tetap di [card]. */
+    internal fun moveFavoriteCard(card: View, delta: Int): Boolean {
+        val from = appsContainer.indexOfChild(card)
+        val to = from + delta
+        // Anak terakhir adalah kartu "+", tidak ikut digeser.
+        if (from < 0 || to !in 0 until appsContainer.childCount - 1) return false
 
-        val idx =
-            favoritePackages.indexOf(pkg)
+        val neighbor = appsContainer.getChildAt(to)
+        appsContainer.removeView(neighbor)
+        appsContainer.addView(neighbor, from)
+        card.post { ensureCardVisible(card) }
+        return true
+    }
 
-        if (idx < 0) {
-            return
+    internal fun highlightFavoriteCard(card: View?) {
+        for (i in 0 until appsContainer.childCount) {
+            val child = appsContainer.getChildAt(i)
+            val alpha = when {
+                child === card -> 1f
+                card == null -> if (child.isFocused) 1f else 0.92f
+                else -> 0.3f
+            }
+            child.animate().alpha(alpha).setDuration(150).start()
         }
+    }
 
-        val newIdx =
-            (idx + dir)
-                .coerceIn(
-                    0,
-                    favoritePackages.size - 1
-                )
-
-        if (newIdx == idx) {
-            return
-        }
-
-        favoritePackages.removeAt(idx)
-
-        favoritePackages.add(
-            newIdx,
-            pkg
-        )
-
+    internal fun saveFavoriteOrder() {
+        val visible = (0 until appsContainer.childCount)
+            .mapNotNull { appsContainer.getChildAt(it).tag as? String }
+        // Favorite yang appnya tidak tampil (mis. sedang tidak terpasang) tetap disimpan.
+        favoritePackages =
+            (visible + favoritePackages.filterNot { it in visible }).toMutableList()
         saveFavoritePackages()
-
-        rebuildFavoriteRow()
-
-        appsContainer.post {
-            appsContainer
-                .getChildAt(newIdx)
-                ?.requestFocus()
-        }
+        updateShelfPivotsWhenReady(appsContainer)
+        wireHomeRowFocus()
     }
 
     // ─────────────────────────────────────────────
@@ -3601,6 +3597,7 @@ class MainActivity : Activity() {
             view,
             application
         ) {
+            if (channelManage.isOpen()) return@bind
 
             appRepository
                 .launchIntentFor(
@@ -3618,7 +3615,8 @@ class MainActivity : Activity() {
         appCardBinder.applyRoundClip(view)
         appCardBinder.setupScaleFocusAnimation(view)
         addFocusBorder(view)
-        view.setOnLongClickListener { showFavoriteContextMenu(application); true }
+        view.tag = application.packageName
+        view.setOnLongClickListener { showFavoriteContextMenu(application, it); true }
 
         view.setOnKeyListener {
                 v,
@@ -3751,7 +3749,8 @@ class MainActivity : Activity() {
     }
 
     private fun showFavoriteContextMenu(
-        app: ApplicationInfo
+        app: ApplicationInfo,
+        card: View
     ) {
 
         val label =
@@ -3763,8 +3762,7 @@ class MainActivity : Activity() {
             .setTitle(label)
             .setItems(
                 arrayOf(
-                    "Move kiri",
-                    "Move kanan",
+                    "Pindahkan",
                     "Info aplikasi",
                     "Hapus dari Favorite"
                 )
@@ -3774,24 +3772,19 @@ class MainActivity : Activity() {
 
                 when (which) {
 
+                    // post: tunggu dialog tutup dan fokus kembali ke kartu.
                     0 ->
-                        moveFavorite(
-                            app.packageName,
-                            -1
-                        )
+                        card.post {
+                            card.requestFocus()
+                            channelManage.startFavorite(card)
+                        }
 
                     1 ->
-                        moveFavorite(
-                            app.packageName,
-                            +1
-                        )
-
-                    2 ->
                         openAppInfo(
                             app.packageName
                         )
 
-                    3 ->
+                    2 ->
                         removeFavorite(
                             app.packageName
                         )
