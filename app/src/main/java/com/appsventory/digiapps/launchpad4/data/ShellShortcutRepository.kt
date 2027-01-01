@@ -365,6 +365,8 @@ class ShellShortcutRepository(
         "ic_provider_youtube",
         "ic_provider_jellyfin",
         "ic_provider_smarttube",
+        "ic_provider_prime",
+        "ic_provider_lumio",
         "ic_rain",
         "ic_wind"
     )
