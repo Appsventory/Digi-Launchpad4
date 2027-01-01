@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.provider.OpenableColumns
 import org.json.JSONObject
 import java.io.File
 import java.util.zip.ZipFile
@@ -55,35 +56,63 @@ object ThemeStore {
         File(root(c), id).deleteRecursively()
     }
 
+    private const val MAX_FILE = 50L * 1024 * 1024
+    private const val MAX_META = 1024 * 1024
+    private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+
+    private fun fileName(c: Context, uri: Uri): String {
+        val shown = c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        return shown ?: uri.lastPathSegment.orEmpty()
+    }
+
+    /** Salin dengan batas ukuran, berhenti sebelum storage penuh. */
+    private fun java.io.InputStream.copyLimited(out: java.io.OutputStream, max: Long) {
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val n = read(buffer)
+            if (n < 0) return
+            total += n
+            require(total <= max) { "File terlalu besar" }
+            out.write(buffer, 0, n)
+        }
+    }
+
     /** Panggil di background thread. Melempar exception kalau file tidak valid. */
     fun install(c: Context, uri: Uri): String {
+        require(fileName(c, uri).endsWith(".dht", ignoreCase = true)) { "Hanya file .dht yang diterima" }
         val tmpZip = File(c.cacheDir, "import.dht")
         val tmpDir = File(c.cacheDir, "import_theme").apply { deleteRecursively(); mkdirs() }
         try {
             c.contentResolver.openInputStream(uri)!!.use { input ->
-                tmpZip.outputStream().use { input.copyTo(it) }
+                tmpZip.outputStream().use { input.copyLimited(it, MAX_FILE) }
             }
-            require(tmpZip.length() <= 50L * 1024 * 1024) { "File terlalu besar" }
             ZipFile(tmpZip).use { zip ->
                 val meta = zip.entries().asSequence().firstOrNull {
                     !it.name.startsWith("__MACOSX") && it.name.substringAfterLast('/') == "metadata.json"
                 } ?: error("metadata.json tidak ada")
                 val base = meta.name.removeSuffix("metadata.json")
-                val json = JSONObject(zip.getInputStream(meta).bufferedReader().readText())
+                val metaBytes = java.io.ByteArrayOutputStream()
+                zip.getInputStream(meta).use { it.copyLimited(metaBytes, MAX_META.toLong()) }
+                val json = JSONObject(metaBytes.toString("UTF-8"))
+                require(json.optString("name").isNotBlank()) { "nama tema kosong" }
                 val icons = json.getJSONArray("icons")
                 require(icons.length() in 1..500) { "Daftar icon tidak valid" }
                 val map = JSONObject()
 
                 // Nama file output dibuat sendiri, jadi aman dari path traversal.
                 fun extract(name: String, out: String, maxWidth: Int): String? {
-                    val entry = zip.getEntry(base + name) ?: return null
+                    if (name.isBlank()) return null
+                    val entry = requireNotNull(zip.getEntry(base + name)) { "file $name tidak ada" }
                     val opt = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, opt) }
+                    require(opt.outWidth in 1..4096 && opt.outHeight in 1..4096) { "gambar $name tidak valid" }
                     opt.inSampleSize = 1
                     while (opt.outWidth / (opt.inSampleSize * 2) >= maxWidth) opt.inSampleSize *= 2
                     opt.inJustDecodeBounds = false
                     val bmp = zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, opt) }
-                        ?: return null
+                        ?: error("gambar $name rusak")
                     File(tmpDir, out).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     bmp.recycle()
                     return out
@@ -94,7 +123,10 @@ object ThemeStore {
                     val item = JSONObject()
                     extract(o.optString("icon"), "${i}_i.png", 256)?.let { item.put("icon", it) }
                     extract(o.optString("ic_banner"), "${i}_b.png", 640)?.let { item.put("banner", it) }
-                    map.put(o.getString("package"), item)
+                    val pkg = o.getString("package")
+                    require(PACKAGE_NAME.matches(pkg)) { "package tidak valid: $pkg" }
+                    require(item.length() > 0) { "$pkg tidak punya gambar" }
+                    map.put(pkg, item)
                 }
                 extract(json.optString("preview"), "preview.png", 640)
                 json.put("icons", map)
