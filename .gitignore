@@ -57,3 +57,4 @@ __MACOSX/
 # ── Logs & misc ───────────────────────────────────
 *.log
 hs_err_pid*
+digi.notes
