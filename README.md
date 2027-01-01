@@ -19,16 +19,20 @@ Android launcher for Android TV and Android devices. Includes app launching, wea
 - Live TV channel browsing, category filters, program details, and playback in Digi TV
 - Hourly and daily weather forecasts with optional weather backgrounds
 - Built-in wallpapers, local or Samba file browsing, and launcher settings
+- Custom `.dht` icon packs for app icons and banners
 
 Live TV requires Digi TV to be installed. Both apps must use the same signing certificate.
 
-## Build
+## Icon Packs
 
-Requires Android Studio, Android SDK 36, and JDK 23.
+Download ready-made icon packs, create your own, or contribute to the collection:
 
-```bash
-./gradlew assembleDebug
-```
+**https://github.com/mulyasaputra/DigiHome-IconPacks**
+
+An icon pack is a `.dht` file (a ZIP with `metadata.json` and icon/banner images). Import it from **Settings → Appearance → Icon Pack**, then select a pack to apply it.
+
+Use the [DigiHome-IconPacks](https://github.com/mulyasaputra/DigiHome-IconPacks) repository to download packs, create new ones, and contribute your own `.dht` icon packs. See the repository README for the pack format and contribution steps.
+
 
 ---
 
