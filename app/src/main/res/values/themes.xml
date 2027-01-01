@@ -2,6 +2,7 @@
 <resources>
 
     <style name="Theme.DigiHome" parent="android:style/Theme.Material.NoActionBar">
+        <item name="setAccent">@color/set_accent</item>
 
         <item name="android:fontFamily">sans</item>
 

@@ -385,6 +385,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val accents = intArrayOf(R.style.Accent0, R.style.Accent1, R.style.Accent2, R.style.Accent3,
+            R.style.Accent4, R.style.Accent5, R.style.Accent6, R.style.Accent7)
+        val accent = getSharedPreferences(PrefsKeys.PREFS_FILE, MODE_PRIVATE).getInt("accent_index", 0)
+        if (accent in 1..7) theme.applyStyle(accents[accent], true)
 
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or

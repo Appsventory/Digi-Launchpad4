@@ -149,7 +149,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             SettingsPage.WEATHER_WIDGET -> firstRow(activity.providerList) ?: sidebarBack
             SettingsPage.CUSTOM_CHANNEL -> customChannelEnableRow
             SettingsPage.CUSTOM_CHANNELS -> firstRow(customChannelList) ?: sidebarBack
-            SettingsPage.APPEARANCE -> activity.pickWallpaperImageButton
+            SettingsPage.APPEARANCE -> { showAppearanceSub(0); activity.findViewById<View>(R.id.rowWallpaper) }
             SettingsPage.PREFERENCES -> activity.findViewById(R.id.sidebarClock24hRow) ?: sidebarBack
             SettingsPage.NAV_BAR -> firstRow(activity.findViewById(R.id.navBarEditorList)) ?: sidebarBack
             SettingsPage.SHELL_SHORTCUTS -> firstRow(activity.findViewById(R.id.navBarEditorList)) ?: sidebarBack
@@ -189,7 +189,12 @@ class SettingsSidebarController(private val activity: MainActivity) {
                 true
             }
             SettingsPage.HOME_SCREEN, SettingsPage.APPEARANCE, SettingsPage.PREFERENCES, SettingsPage.ABOUT -> {
-                showPage(SettingsPage.ROOT); true
+                val menu = activity.findViewById<View>(R.id.appearanceMenu)
+                if (currentPageIsAppearanceSub && menu.visibility != View.VISIBLE) {
+                    showAppearanceSub(0)
+                    activity.findViewById<View>(R.id.rowWallpaper).requestFocus()
+                } else showPage(SettingsPage.ROOT)
+                true
             }
             SettingsPage.SELECT_FAVORITE -> {
                 if (showingNonTvOnly) {
@@ -601,11 +606,18 @@ class SettingsSidebarController(private val activity: MainActivity) {
 
     // ─── Wallpaper (galeri / gradasi warna per grup) ───
     fun setupWallpaper() {
-        val container = activity.gradientGroupsContainer
-        container.removeAllViews()
-        addBuiltinGroup(container)
-        for (group in GradientPresets.GROUPS) {
-            addGradientGroup(container, group.label, group.colors)
+        buildWallpaperCards()
+        activity.findViewById<View>(R.id.rowWallpaper).setOnClickListener {
+            buildWallpaperCards()
+            showAppearanceSub(1)
+            activity.pickWallpaperImageButton.requestFocus()
+        }
+        activity.findViewById<View>(R.id.rowIconPack).setOnClickListener {
+            activity.startActivity(android.content.Intent(activity, com.appsventory.digiapps.launchpad4.ThemeActivity::class.java))
+        }
+        activity.findViewById<View>(R.id.rowColorScheme).setOnClickListener {
+            buildColorCards()
+            showAppearanceSub(2)
         }
 
         activity.pickWallpaperImageButton.setOnClickListener { launchImagePicker() }
@@ -624,6 +636,56 @@ class SettingsSidebarController(private val activity: MainActivity) {
 
         bindWeatherBackgroundRow()
         applyCurrentWallpaper()
+    }
+
+    /** 0 = menu, 1 = wallpaper, 2 = skema warna. */
+    private fun showAppearanceSub(page: Int) {
+        listOf(R.id.appearanceMenu, R.id.appearanceWallpaper, R.id.appearanceColors).forEachIndexed { i, id ->
+            activity.findViewById<View>(id).visibility = if (i == page) View.VISIBLE else View.GONE
+        }
+        currentPageIsAppearanceSub = page != 0
+        activity.findViewById<android.widget.ScrollView>(R.id.sidebarAppearanceScroll).scrollTo(0, 0)
+    }
+
+    private var currentPageIsAppearanceSub = false
+
+    private fun buildWallpaperCards() {
+        val container = activity.gradientGroupsContainer
+        container.removeAllViews()
+        addBuiltinGroup(container)
+        for (group in GradientPresets.GROUPS) {
+            addGradientGroup(container, group.label, group.colors)
+        }
+    }
+
+    private fun buildColorCards() {
+        val parent = activity.findViewById<LinearLayout>(R.id.appearanceColors)
+        parent.removeAllViews()
+        val selected = activity.prefs.getInt("accent_index", 0)
+        var row: LinearLayout? = null
+        var focus: View? = null
+        com.appsventory.digiapps.launchpad4.data.AccentPresets.ALL.forEachIndexed { index, color ->
+            if (index % 3 == 0) row = LinearLayout(activity).apply {
+                clipChildren = false
+                setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+                parent.addView(this)
+            }
+            val card = makeGradientSwatch(intArrayOf(color, color))
+            (card as TextView).apply {
+                text = if (index == selected) "\u2713" else ""
+                textSize = 24f
+                setTextColor(android.graphics.Color.BLACK)
+            }
+            fun choose() {
+                activity.prefs.edit().putInt("accent_index", index).apply()
+                activity.recreate()
+            }
+            card.setOnClickListener { choose() }
+            card.setOnKeyListener(null)
+            row?.addView(card)
+            if (index == selected) focus = card
+        }
+        parent.post { focus?.requestFocus() }
     }
 
     private fun bindWeatherBackgroundRow() {
@@ -669,7 +731,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
             isHorizontalScrollBarEnabled = false
             clipChildren = false
             clipToPadding = false
-            setPadding((4 * density).toInt(), (10 * density).toInt(), (4 * density).toInt(), (10 * density).toInt())
+            setPadding((8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -694,9 +756,20 @@ class SettingsSidebarController(private val activity: MainActivity) {
     )
 
     private fun addBuiltinGroup(parent: LinearLayout) {
-        addGradientGroup(parent, "Built-in images", emptyList())
+        addGradientGroup(parent, "Images", emptyList())
         val row = (parent.getChildAt(parent.childCount - 1) as android.widget.HorizontalScrollView)
             .getChildAt(0) as LinearLayout
+        val local = activity.prefs.getString(PrefsKeys.WALLPAPER_LOCAL_PATH, null)
+        if (local != null && java.io.File(local).isFile) {
+            val mine = makeImageSwatch(0, "My image", builtinWallpapers[0].second) as ImageView
+            mine.setImageBitmap(BitmapFactory.decodeFile(local, BitmapFactory.Options().apply { inSampleSize = 4 }))
+            mine.setOnKeyListener(null)
+            mine.setOnClickListener {
+                activity.prefs.edit().putString(PrefsKeys.WALLPAPER_MODE, "image").apply()
+                applyImageWallpaper(Uri.fromFile(java.io.File(local)), persist = false)
+            }
+            row.addView(mine)
+        }
         builtinWallpapers.forEachIndexed { index, (name, res) ->
             row.addView(makeImageSwatch(index, name, res))
         }
@@ -704,14 +777,14 @@ class SettingsSidebarController(private val activity: MainActivity) {
 
     private fun makeImageSwatch(index: Int, name: String, res: Int): View =
         ImageView(activity).apply {
-            layoutParams = LinearLayout.LayoutParams((78 * density).toInt(), (44 * density).toInt())
-                .apply { marginEnd = (10 * density).toInt() }
+            layoutParams = LinearLayout.LayoutParams((192 * density).toInt(), (108 * density).toInt())
+                .apply { marginEnd = (20 * density).toInt() }
             scaleType = ImageView.ScaleType.CENTER_CROP
             // Thumbnail kecil, bukan gambar 1920px penuh.
             setImageBitmap(
                 BitmapFactory.decodeResource(
                     activity.resources, res,
-                    BitmapFactory.Options().apply { inSampleSize = 8; inScaled = false }
+                    BitmapFactory.Options().apply { inSampleSize = 4; inScaled = false }
                 )
             )
             contentDescription = name
@@ -727,8 +800,8 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setOnFocusChangeListener { v, hasFocus ->
                 v.animate().cancel()
                 v.animate()
-                    .scaleX(if (hasFocus) 1.12f else 1f)
-                    .scaleY(if (hasFocus) 1.12f else 1f)
+                    .scaleX(if (hasFocus) 1.06f else 1f)
+                    .scaleY(if (hasFocus) 1.06f else 1f)
                     .setDuration(120)
                     .start()
                 ring.setStroke(
@@ -765,10 +838,10 @@ class SettingsSidebarController(private val activity: MainActivity) {
     }
 
     private fun makeGradientSwatch(colors: IntArray): View {
-        val size = (44 * density).toInt()
-        return View(activity).apply {
-            val lp = LinearLayout.LayoutParams(size, size)
-            lp.marginEnd = (10 * density).toInt()
+        return TextView(activity).apply {
+            gravity = android.view.Gravity.CENTER
+            val lp = LinearLayout.LayoutParams((192 * density).toInt(), (108 * density).toInt())
+            lp.marginEnd = (20 * density).toInt()
             layoutParams = lp
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
                 cornerRadius = 10 * density
@@ -782,8 +855,8 @@ class SettingsSidebarController(private val activity: MainActivity) {
             setOnFocusChangeListener { v, hasFocus ->
                 v.animate().cancel()
                 v.animate()
-                    .scaleX(if (hasFocus) 1.12f else 1f)
-                    .scaleY(if (hasFocus) 1.12f else 1f)
+                    .scaleX(if (hasFocus) 1.06f else 1f)
+                    .scaleY(if (hasFocus) 1.06f else 1f)
                     .setDuration(120)
                     .start()
                 // Stroke intensifies on focus for a clear TV-readable ring
@@ -963,6 +1036,7 @@ class SettingsSidebarController(private val activity: MainActivity) {
                             setImageBitmap(bmp)
                         }
                         activity.wallpaperStatusText.text = "Wallpaper: image from the gallery"
+                        if (persist) buildWallpaperCards()
                         if (persist) Toast.makeText(activity, "Wallpaper applied", Toast.LENGTH_SHORT).show()
                     } else {
                         activity.wallpaperStatusText.text = "Failed to load image"

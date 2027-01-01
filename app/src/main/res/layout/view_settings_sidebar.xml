@@ -352,7 +352,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Main settings"
-                        android:textColor="@color/set_accent"
+                        android:textColor="?attr/setAccent"
                         android:textSize="13sp"
                         android:letterSpacing="0"
                         android:layout_marginBottom="8dp"/>
@@ -437,7 +437,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Permissions"
-                        android:textColor="@color/set_accent"
+                        android:textColor="?attr/setAccent"
                         android:textSize="13sp"
                         android:letterSpacing="0"
                         android:layout_marginTop="22dp"
@@ -515,7 +515,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Select channel"
-                        android:textColor="@color/set_accent"
+                        android:textColor="?attr/setAccent"
                         android:textSize="13sp"
                         android:letterSpacing="0"
                         android:layout_marginBottom="8dp"/>
@@ -617,8 +617,23 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
+                    <LinearLayout android:id="@+id/appearanceMenu" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                        <TextView android:id="@+id/rowWallpaper" android:layout_width="match_parent" android:layout_height="56dp"
+                            android:gravity="center_vertical" android:paddingStart="16dp" android:text="Wallpaper" android:textColor="@color/set_text"
+                            android:textSize="15sp" android:background="@drawable/bg_set_row" android:focusable="true"
+                            android:focusableInTouchMode="true" android:clickable="true" android:layout_marginBottom="8dp"/>
+                        <TextView android:id="@+id/rowIconPack" android:layout_width="match_parent" android:layout_height="56dp"
+                            android:gravity="center_vertical" android:paddingStart="16dp" android:text="Icon Pack" android:textColor="@color/set_text"
+                            android:textSize="15sp" android:background="@drawable/bg_set_row" android:focusable="true"
+                            android:focusableInTouchMode="true" android:clickable="true" android:layout_marginBottom="8dp"/>
+                        <TextView android:id="@+id/rowColorScheme" android:layout_width="match_parent" android:layout_height="56dp"
+                            android:gravity="center_vertical" android:paddingStart="16dp" android:text="Color Scheme" android:textColor="@color/set_text"
+                            android:textSize="15sp" android:background="@drawable/bg_set_row" android:focusable="true"
+                            android:focusableInTouchMode="true" android:clickable="true" android:layout_marginBottom="8dp"/>
+                        </LinearLayout>
+                    <LinearLayout android:id="@+id/appearanceWallpaper" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:clipChildren="false">
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Wallpaper" android:textColor="@color/set_accent" android:textSize="13sp"
+                        android:text="Wallpaper" android:textColor="?attr/setAccent" android:textSize="13sp"
                         android:letterSpacing="0" android:layout_marginBottom="8dp"/>
                     <TextView android:id="@+id/wallpaperStatusText" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:textColor="@color/set_muted" android:textSize="12sp" android:layout_marginBottom="10dp"/>
@@ -659,6 +674,8 @@
                         android:gravity="center" android:text="Reset wallpaper" android:textColor="@color/set_muted" android:textSize="14sp"
                         android:background="@drawable/bg_set_row" android:focusable="true" android:clickable="true"
                         android:layout_marginBottom="8dp"/>
+                </LinearLayout>
+                    <LinearLayout android:id="@+id/appearanceColors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:clipChildren="false"/>
                 </LinearLayout>
             </ScrollView>
 
@@ -725,7 +742,7 @@
                                 android:textColor="@color/set_muted" android:textSize="12sp"/>
                         </LinearLayout>
                         <TextView android:id="@+id/defaultTabButton" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Home" android:textColor="@color/set_accent" android:textSize="13sp" android:textStyle="bold"/>
+                            android:text="Home" android:textColor="?attr/setAccent" android:textSize="13sp" android:textStyle="bold"/>
                     </LinearLayout>
                     <LinearLayout
                         android:id="@+id/sidebarNavBarRow"
@@ -762,7 +779,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="›"
-                            android:textColor="@color/set_accent"
+                            android:textColor="?attr/setAccent"
                             android:textSize="18sp"
                             android:textStyle="bold"/>
                     </LinearLayout>

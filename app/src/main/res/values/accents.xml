@@ -1,0 +1,11 @@
+<resources>
+    <attr name="setAccent" format="color" />
+    <style name="Accent0"><item name="setAccent">#FF8AB4F8</item></style>
+    <style name="Accent1"><item name="setAccent">#FF7CFFB2</item></style>
+    <style name="Accent2"><item name="setAccent">#FFFFB4AB</item></style>
+    <style name="Accent3"><item name="setAccent">#FFFFD479</item></style>
+    <style name="Accent4"><item name="setAccent">#FFC58AF9</item></style>
+    <style name="Accent5"><item name="setAccent">#FF79E0FF</item></style>
+    <style name="Accent6"><item name="setAccent">#FFFF9E7D</item></style>
+    <style name="Accent7"><item name="setAccent">#FFFFFFFF</item></style>
+</resources>
