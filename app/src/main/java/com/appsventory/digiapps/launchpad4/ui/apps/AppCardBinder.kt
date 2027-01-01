@@ -4,6 +4,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Outline
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import com.appsventory.digiapps.launchpad4.R
@@ -63,7 +64,13 @@ class AppCardBinder(
         nameBelow?.translationY = 0f
         nameBelow?.alpha = 0f
 
+        // Border fokus (dipakai grid Apps dan Favorite di Home)
+        val card = view.findViewById<FrameLayout>(R.id.appCard)
+        val ring = view.context.getDrawable(R.drawable.fg_card_ring)
+        card?.foreground = if (view.isFocused) ring else null
+
         view.setOnFocusChangeListener { v, hasFocus ->
+            card?.foreground = if (hasFocus) ring else null
             v.animate().cancel()
             nameBelow?.animate()?.cancel()
 
